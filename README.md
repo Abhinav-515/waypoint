@@ -27,3 +27,14 @@ Workflow state is stored in PostgreSQL instead of memory.
 - `runs.py` keeps a readable `workflow_runs` table: one row per request,
   with status (awaiting_approval, completed, rejected) and result.
 - `tests/test_persistence.py` covers both, without calling the LLM.
+
+## Relational data and vector memory (Day 20)
+Run `python -m waypoint.seed` once to create and fill the `customers` and `orders` tables.
+
+- `seed.py` creates `customers` and `orders` (with a foreign key) and adds extra rows for analytics.
+  It reuses `data.py` and is safe to re-run.
+- `embeddings.py` creates 768-dimension Gemini embeddings.
+- `vectors.py` creates the pgvector tables `doc_chunks` (document search) and
+  `entity_memory` (facts about customers and orders), with HNSW cosine indexes.
+- `memory.py` provides `add_document`, `search_docs`, `remember` and `recall`.
+- `tests/test_memory.py` checks chunking and ranking with fake embeddings, so it makes no API calls.
