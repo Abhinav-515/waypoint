@@ -17,6 +17,17 @@ with human approval for risky actions.
 ## Test
     python -m pytest -v
 
+## Stateful workflow, approval and MCP (Days 16-18)
+A refund request flows through a LangGraph state machine:
+classify intent, fetch the order, draft a refund, wait for human approval,
+then issue the refund or reject it safely.
+
+- Day 16: conditional routing and retries in `graph.py`, with Gemini calls in `llm.py`.
+- Day 17: `human_approval` pauses the graph with an interrupt. A reviewer approves or rejects, and the graph resumes.
+- Day 18: `mcp_server.py` and `mcp_client.py` expose order data as an MCP tool, so the graph fetches trusted data through MCP.
+- Sprint 1: a golden evaluation set checks intent classification.
+- `tests/test_graph.py` and `tests/test_mcp.py` cover these days.
+
 ## Persistence (Day 19)
 Workflow state is stored in PostgreSQL instead of memory.
 
