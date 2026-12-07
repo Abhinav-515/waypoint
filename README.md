@@ -7,8 +7,8 @@ with human approval for risky actions.
     python -m pip install -e .
     Add GEMINI_API_KEY to a .env file
 
-## Run
-    python -m waypoint.graph
+## Run (interactive approval demo)
+    python -m waypoint.cli
 
 ## Test
     python -m pytest -v

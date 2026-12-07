@@ -1,5 +1,11 @@
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+
 from waypoint import graph as graph_module
-from waypoint.graph import Intent, RefundDraft, graph, route_quality
+from waypoint.graph import Intent, RefundDraft, build_graph, route_quality
+
+GOOD = RefundDraft(message="Refund $49.99 issued.", reason="item damaged")
+BAD = RefundDraft(message="Refund issued.", reason="")
 
 
 def make_fake(intent, drafts):
@@ -15,32 +21,56 @@ def make_fake(intent, drafts):
     return fake
 
 
-def test_refund_path_retries_until_valid(monkeypatch):
-    bad = RefundDraft(message="Refund issued.", reason="")
-    good = RefundDraft(message="Refund $49.99 issued.", reason="item damaged")
-    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake("refund", [bad, good]))
-    result = graph.invoke({"request": "refund please", "amount": 49.99, "attempts": 0})
-    assert result["intent"] == "refund"
-    assert result["attempts"] == 2
-    assert "49.99" in result["draft"]
+def start(monkeypatch, intent, drafts, thread="t1"):
+    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake(intent, drafts))
+    g = build_graph(InMemorySaver())
+    config = {"configurable": {"thread_id": thread}}
+    g.invoke({"request": "x", "amount": 49.99, "attempts": 0}, config)
+    return g, config
 
 
-def test_support_path(monkeypatch):
-    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake("support", []))
-    result = graph.invoke({"request": "reset password", "amount": 0.0, "attempts": 0})
-    assert result["intent"] == "support"
-    assert result["attempts"] == 0
-    assert "support answer" in result["draft"]
+def test_refund_pauses_before_issuing(monkeypatch):
+    g, config = start(monkeypatch, "refund", [GOOD])
+    snap = g.get_state(config)
+    assert snap.next == ("human_approval",)
+    assert "result" not in snap.values
+    assert snap.tasks[0].interrupts[0].value["amount"] == 49.99
+
+
+def test_approve_issues_refund(monkeypatch):
+    g, config = start(monkeypatch, "refund", [GOOD])
+    final = g.invoke(Command(resume={"approved": True}), config)
+    assert "issued" in final["result"]
+    assert g.get_state(config).next == ()
+
+
+def test_reject_moves_no_money(monkeypatch):
+    g, config = start(monkeypatch, "refund", [GOOD])
+    final = g.invoke(Command(resume={"approved": False}), config)
+    assert "rejected" in final["result"]
+
+
+def test_retry_then_pause(monkeypatch):
+    g, config = start(monkeypatch, "refund", [BAD, GOOD])
+    snap = g.get_state(config)
+    assert snap.values["attempts"] == 2
+    assert snap.next == ("human_approval",)
 
 
 def test_loop_stops_at_three_attempts(monkeypatch):
-    bad = RefundDraft(message="Refund issued.", reason="")
-    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake("refund", [bad, bad, bad]))
-    result = graph.invoke({"request": "refund please", "amount": 49.99, "attempts": 0})
-    assert result["attempts"] == 3
+    g, config = start(monkeypatch, "refund", [BAD, BAD, BAD])
+    assert g.get_state(config).values["attempts"] == 3
+
+
+def test_support_never_pauses(monkeypatch):
+    g, config = start(monkeypatch, "support", [])
+    snap = g.get_state(config)
+    assert snap.next == ()
+    assert "support answer" in snap.values["draft"]
 
 
 def test_route_quality_rules():
-    assert route_quality({"draft": "Refund $10.00", "reason": "late", "attempts": 1, "amount": 10.0}) == "done"
-    assert route_quality({"draft": "Refund $10.00", "reason": "", "attempts": 1, "amount": 10.0}) == "retry"
+    ok = {"draft": "Refund $10.00", "reason": "late", "attempts": 1, "amount": 10.0}
+    assert route_quality(ok) == "done"
+    assert route_quality({**ok, "reason": ""}) == "retry"
     assert route_quality({"draft": "x", "reason": "", "attempts": 3, "amount": 10.0}) == "done"

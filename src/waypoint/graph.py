@@ -1,6 +1,7 @@
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
 from pydantic import BaseModel
 
 from waypoint import llm
@@ -14,6 +15,8 @@ class State(TypedDict):
     draft: str
     reason: str
     attempts: int
+    approved: bool
+    result: str
 
 
 class Intent(BaseModel):
@@ -68,6 +71,30 @@ def route_quality(state: State) -> str:
     return "retry"
 
 
+def human_approval(state: State) -> dict:
+    decision = interrupt(
+        {
+            "action": "issue_refund",
+            "amount": state["amount"],
+            "draft": state["draft"],
+            "reason": state["reason"],
+        }
+    )
+    return {"approved": bool(decision.get("approved", False))}
+
+
+def route_approval(state: State) -> str:
+    return "issue" if state["approved"] else "reject"
+
+
+def issue_refund(state: State) -> dict:
+    return {"result": f"Refund of ${state['amount']:.2f} issued (simulated)."}
+
+
+def rejected(state: State) -> dict:
+    return {"result": "Refund rejected by reviewer. No money moved."}
+
+
 def answer_support(state: State) -> dict:
     prompt = (
         "You are a friendly support agent. Answer in at most three sentences.\n"
@@ -77,38 +104,33 @@ def answer_support(state: State) -> dict:
     return {"draft": llm.call_llm(prompt, MODEL_FAST)}
 
 
-builder = StateGraph(State)
-builder.add_node("classify", classify)
-builder.add_node("draft_refund", draft_refund)
-builder.add_node("answer_support", answer_support)
+def build_graph(checkpointer=None):
+    builder = StateGraph(State)
+    builder.add_node("classify", classify)
+    builder.add_node("draft_refund", draft_refund)
+    builder.add_node("human_approval", human_approval)
+    builder.add_node("issue_refund", issue_refund)
+    builder.add_node("rejected", rejected)
+    builder.add_node("answer_support", answer_support)
 
-builder.add_edge(START, "classify")
-builder.add_conditional_edges(
-    "classify",
-    route_intent,
-    {"refund": "draft_refund", "support": "answer_support"},
-)
-builder.add_conditional_edges(
-    "draft_refund",
-    route_quality,
-    {"retry": "draft_refund", "done": END},
-)
-builder.add_edge("answer_support", END)
+    builder.add_edge(START, "classify")
+    builder.add_conditional_edges(
+        "classify",
+        route_intent,
+        {"refund": "draft_refund", "support": "answer_support"},
+    )
+    builder.add_conditional_edges(
+        "draft_refund",
+        route_quality,
+        {"retry": "draft_refund", "done": "human_approval"},
+    )
+    builder.add_conditional_edges(
+        "human_approval",
+        route_approval,
+        {"issue": "issue_refund", "reject": "rejected"},
+    )
+    builder.add_edge("issue_refund", END)
+    builder.add_edge("rejected", END)
+    builder.add_edge("answer_support", END)
 
-graph = builder.compile()
-
-
-if __name__ == "__main__":
-    print("REFUND RUN:")
-    print(graph.invoke({
-        "request": "My blender arrived cracked, I want a refund please.",
-        "amount": 49.99,
-        "attempts": 0,
-    }))
-    print()
-    print("SUPPORT RUN:")
-    print(graph.invoke({
-        "request": "How do I reset my password?",
-        "amount": 0.0,
-        "attempts": 0,
-    }))
+    return builder.compile(checkpointer=checkpointer)
