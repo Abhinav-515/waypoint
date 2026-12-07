@@ -38,3 +38,18 @@ Run `python -m waypoint.seed` once to create and fill the `customers` and `order
   `entity_memory` (facts about customers and orders), with HNSW cosine indexes.
 - `memory.py` provides `add_document`, `search_docs`, `remember` and `recall`.
 - `tests/test_memory.py` checks chunking and ranking with fake embeddings, so it makes no API calls.
+
+## Safe Text-to-SQL and routing (Day 21)
+The agent answers both document questions and database analytics, with four safety layers on the SQL path.
+
+    READONLY_DATABASE_URL is written to .env by the read-only role step (never commit it)
+
+- `sql_agent.py` injects the live schema into the prompt, then checks every query:
+  a validator (one SELECT only, no comments or write keywords, allowed tables only),
+  an `EXPLAIN` dry-run, and execution through a read-only role capped at 100 rows.
+  If a query fails, the exact error is sent back to Gemini for up to 3 attempts.
+- The PostgreSQL role `waypoint_ro` can only SELECT from `customers` and `orders`,
+  runs read-only sessions and has a 5 second statement timeout.
+- `agent.py` routes each question to document search (pgvector) or SQL analytics.
+- Gemini calls retry on 503 and fall back to the fast model on 503 or 429 quota errors.
+- `tests/test_sql_agent.py` and `tests/test_agent.py` run offline, with no API calls.
