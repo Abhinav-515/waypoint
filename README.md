@@ -53,6 +53,22 @@ The agent answers both document questions and database analytics, with four safe
 - `agent.py` routes each question to document search (pgvector) or SQL analytics.
 - Gemini calls retry on 503 and fall back to the fast model on 503 or 429 quota errors.
 - `tests/test_sql_agent.py` and `tests/test_agent.py` run offline, with no API calls.
-
 - `gemini_fallback.py` remembers for one hour (per process) that the smart model hit its daily quota,
   so later calls skip straight to the fast model instead of waiting through retries.
+
+## Project status
+Days 16-21 of the 15-day roadmap are complete (44 tests passing).
+
+| Sprint | Days | Topic | Status |
+|---|---|---|---|
+| 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
+| 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
+| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Not started |
+| 4 | 25-27 | Tracing, semantic caching, guardrails | Not started |
+| 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
+
+Known gaps:
+- No DEMO.md or PR walkthrough for Sprint 2 yet.
+- The SQL self-correction loop is proven only by an offline test, because every live query succeeded first time.
+- The CI gate that runs the golden evaluation on pull requests (Day 29) is not set up yet.
+- The Gemini free tier allows 20 requests per day per model, so live demos can hit quota errors.
