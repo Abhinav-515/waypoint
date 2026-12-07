@@ -9,6 +9,10 @@ with human approval for risky actions.
 
 ## Run (interactive approval demo)
     python -m waypoint.cli
+    python -m waypoint.cli "I want a refund" A1001
+
+## MCP server
+    python -m waypoint.mcp_server
 
 ## Test
     python -m pytest -v

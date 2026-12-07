@@ -4,12 +4,14 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from pydantic import BaseModel
 
-from waypoint import llm
+from waypoint import llm, mcp_client
 from waypoint.config import MODEL_FAST, MODEL_SMART
 
 
 class State(TypedDict):
     request: str
+    order_id: str
+    order: dict
     amount: float
     intent: str
     draft: str
@@ -44,10 +46,31 @@ def route_intent(state: State) -> str:
     return "refund" if state["intent"] == "refund" else "support"
 
 
+def fetch_order(state: State) -> dict:
+    data = mcp_client.call_tool("lookup_order", {"order_id": state["order_id"]})
+    if not data.get("found"):
+        return {
+            "order": {},
+            "result": f"Order {state['order_id']} not found. No refund started.",
+        }
+    order = data["order"]
+    if order["status"] == "refunded":
+        return {
+            "order": {},
+            "result": f"Order {order['order_id']} was already refunded. No refund started.",
+        }
+    return {"order": order, "amount": order["amount"]}
+
+
+def route_order(state: State) -> str:
+    return "ok" if state.get("order") else "stop"
+
+
 def draft_refund(state: State) -> dict:
     attempts = state.get("attempts", 0) + 1
     prompt = (
         "Draft a short internal refund note for a manager to approve.\n"
+        f"Order: {state['order']['order_id']} ({state['order']['item']})\n"
         f"Refund amount: ${state['amount']:.2f}\n"
         "Return JSON with 'message' (must state the exact amount) and "
         "'reason' (why the customer wants the refund, from their message).\n"
@@ -75,6 +98,7 @@ def human_approval(state: State) -> dict:
     decision = interrupt(
         {
             "action": "issue_refund",
+            "order_id": state["order"]["order_id"],
             "amount": state["amount"],
             "draft": state["draft"],
             "reason": state["reason"],
@@ -107,6 +131,7 @@ def answer_support(state: State) -> dict:
 def build_graph(checkpointer=None):
     builder = StateGraph(State)
     builder.add_node("classify", classify)
+    builder.add_node("fetch_order", fetch_order)
     builder.add_node("draft_refund", draft_refund)
     builder.add_node("human_approval", human_approval)
     builder.add_node("issue_refund", issue_refund)
@@ -117,7 +142,12 @@ def build_graph(checkpointer=None):
     builder.add_conditional_edges(
         "classify",
         route_intent,
-        {"refund": "draft_refund", "support": "answer_support"},
+        {"refund": "fetch_order", "support": "answer_support"},
+    )
+    builder.add_conditional_edges(
+        "fetch_order",
+        route_order,
+        {"ok": "draft_refund", "stop": END},
     )
     builder.add_conditional_edges(
         "draft_refund",

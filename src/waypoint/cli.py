@@ -9,21 +9,22 @@ from waypoint.graph import build_graph
 
 def main():
     request = sys.argv[1] if len(sys.argv) > 1 else "My blender arrived cracked, I want a refund please."
-    amount = float(sys.argv[2]) if len(sys.argv) > 2 else 49.99
+    order_id = sys.argv[2] if len(sys.argv) > 2 else "A1001"
 
     graph = build_graph(InMemorySaver())
     config = {"configurable": {"thread_id": str(uuid.uuid4())}}
 
-    graph.invoke({"request": request, "amount": amount, "attempts": 0}, config)
+    graph.invoke({"request": request, "order_id": order_id, "attempts": 0}, config)
     snapshot = graph.get_state(config)
 
     if not snapshot.next:
         print("\nNo approval needed.")
-        print("ANSWER:", snapshot.values.get("draft"))
+        print("OUTPUT:", snapshot.values.get("result") or snapshot.values.get("draft"))
         return
 
     payload = snapshot.tasks[0].interrupts[0].value
     print("\nAPPROVAL NEEDED")
+    print("  Order :", payload["order_id"])
     print("  Amount:", payload["amount"])
     print("  Draft :", payload["draft"])
     print("  Reason:", payload["reason"])
