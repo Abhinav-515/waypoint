@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy import create_engine, text
 
 from waypoint.config import MODEL_FAST, MODEL_SMART, READONLY_DATABASE_URL
+from waypoint.gemini_fallback import mark_smart_exhausted, smart_available
 from waypoint.llm import call_llm
 
 ALLOWED_TABLES = {"customers", "orders"}
@@ -116,7 +117,8 @@ def answer_question(question, max_tries=3):
 def _ask(prompt):
     """Call Gemini, retrying on 503 and falling back to the fast model."""
     last = None
-    for model in (MODEL_SMART, MODEL_FAST):
+    models = (MODEL_SMART, MODEL_FAST) if smart_available() else (MODEL_FAST,)
+    for model in models:
         for wait in (0, 5, 15):
             time.sleep(wait)
             try:
@@ -124,6 +126,8 @@ def _ask(prompt):
             except Exception as exc:
                 msg = str(exc)
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                    if model == MODEL_SMART:
+                        mark_smart_exhausted()
                     last = exc
                     break
                 if "503" not in msg and "UNAVAILABLE" not in msg:

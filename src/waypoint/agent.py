@@ -3,6 +3,7 @@ import time
 from pydantic import BaseModel
 
 from waypoint.config import MODEL_FAST, MODEL_SMART
+from waypoint.gemini_fallback import mark_smart_exhausted, smart_available
 from waypoint.llm import call_llm
 from waypoint.memory import search_docs
 from waypoint.sql_agent import answer_question
@@ -28,7 +29,8 @@ Question: {question}"""
 def _call(prompt, schema=None):
     """Call Gemini, retrying on 503 and falling back to the fast model."""
     last = None
-    for model in (MODEL_SMART, MODEL_FAST):
+    models = (MODEL_SMART, MODEL_FAST) if smart_available() else (MODEL_FAST,)
+    for model in models:
         for wait in (0, 5, 15):
             time.sleep(wait)
             try:
@@ -36,6 +38,8 @@ def _call(prompt, schema=None):
             except Exception as exc:
                 msg = str(exc)
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                    if model == MODEL_SMART:
+                        mark_smart_exhausted()
                     last = exc
                     break
                 if "503" not in msg and "UNAVAILABLE" not in msg:

@@ -53,3 +53,6 @@ The agent answers both document questions and database analytics, with four safe
 - `agent.py` routes each question to document search (pgvector) or SQL analytics.
 - Gemini calls retry on 503 and fall back to the fast model on 503 or 429 quota errors.
 - `tests/test_sql_agent.py` and `tests/test_agent.py` run offline, with no API calls.
+
+- `gemini_fallback.py` remembers for one hour (per process) that the smart model hit its daily quota,
+  so later calls skip straight to the fast model instead of waiting through retries.
