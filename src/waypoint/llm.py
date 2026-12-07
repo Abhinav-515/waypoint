@@ -1,0 +1,46 @@
+import time
+
+from google import genai
+from google.genai import types
+
+from waypoint.config import GEMINI_API_KEY
+
+_client = None
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        if not GEMINI_API_KEY:
+            raise RuntimeError("GEMINI_API_KEY is not set. Add it to the .env file.")
+        _client = genai.Client(api_key=GEMINI_API_KEY)
+    return _client
+
+
+def call_llm(prompt, model, schema=None, retries=3):
+    """Call Gemini. If schema (a Pydantic class) is given, return a parsed
+    instance of it; otherwise return plain text."""
+    if schema is not None:
+        config = types.GenerateContentConfig(
+            temperature=0,
+            response_mime_type="application/json",
+            response_schema=schema,
+        )
+    else:
+        config = types.GenerateContentConfig(temperature=0)
+
+    for attempt in range(retries):
+        try:
+            response = _get_client().models.generate_content(
+                model=model, contents=prompt, config=config
+            )
+        except Exception as exc:
+            if "429" in str(exc) and attempt < retries - 1:
+                time.sleep(5 * (2 ** attempt))
+                continue
+            raise
+        if schema is not None:
+            if response.parsed is None:
+                raise ValueError("Model output did not match the expected schema.")
+            return response.parsed
+        return response.text
