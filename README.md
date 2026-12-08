@@ -17,6 +17,9 @@ with human approval for risky actions.
 ## Test
     python -m pytest -v
 
+## Demo
+See `DEMO.md` for the Sprint 2 demo script (restart persistence, document and SQL questions, blocked unsafe SQL).
+
 ## Stateful workflow, approval and MCP (Days 16-18)
 A refund request flows through a LangGraph state machine:
 classify intent, fetch the order, draft a refund, wait for human approval,
@@ -79,7 +82,6 @@ Days 16-21 of the 15-day roadmap are complete (44 tests passing).
 | 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
 
 Known gaps:
-- No DEMO.md or PR walkthrough for Sprint 2 yet.
 - The SQL self-correction loop is proven only by an offline test, because every live query succeeded first time.
 - The CI gate that runs the golden evaluation on pull requests (Day 29) is not set up yet.
 - The Gemini free tier allows 20 requests per day per model, so live demos can hit quota errors.
