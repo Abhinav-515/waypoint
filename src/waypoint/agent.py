@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from waypoint.config import MODEL_FAST, MODEL_SMART
 from waypoint.gemini_fallback import mark_smart_exhausted, smart_available
+from waypoint.guardrails import GuardrailError, guard_input, guard_output
 from waypoint.llm import call_llm
 from waypoint.memory import search_docs
 from waypoint.sql_agent import answer_question
@@ -56,6 +57,10 @@ def route_question(question):
 
 
 def ask(question):
+    try:
+        question = guard_input(question).text
+    except GuardrailError as exc:
+        return {"route": "blocked", "ok": False, "answer": str(exc), "detail": []}
     route = route_question(question)
     if route == "sql":
         r = answer_question(question)
@@ -64,5 +69,5 @@ def ask(question):
     if not hits:
         return {"route": "docs", "ok": False, "answer": "No documents are stored yet.", "detail": []}
     context = "\n\n".join(content for _, content, _ in hits)
-    answer = _call(DOCS_PROMPT.format(context=context, question=question))
+    answer = guard_output(_call(DOCS_PROMPT.format(context=context, question=question))).text
     return {"route": "docs", "ok": True, "answer": answer, "detail": sorted({s for s, _, _ in hits})}

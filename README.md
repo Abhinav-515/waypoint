@@ -112,15 +112,27 @@ Full report: `results/BENCHMARK.md` (regenerate with `python scripts/make_report
 - Cost is an estimate from token counts at $0.30 / $2.50 per 1M input / output tokens (paid tier).
 - `tests/test_benchmark_results.py` checks the saved results offline.
 
+## Guardrails (Day 25)
+`guardrails.py` screens text at the two places users can type: `cli.py` and `agent.ask`.
+
+- PII redaction: emails, card numbers (Luhn-checked, so ordinary long numbers are not flagged) and phone numbers
+  are masked before text reaches Gemini or the database. Model answers from documents are redacted too.
+- Prompt-injection screening: phrases such as "ignore all previous instructions" are refused before any model call.
+  The CLI records the request as `blocked` in `workflow_runs`; `ask` returns route `blocked`.
+  This is a first line of defence, not a complete one. The graph still treats the request as data between markers.
+- Token budget: prompts over an estimated 4000 tokens (about 4 characters per token) are rejected.
+- `llm.py` and `graph.py` are unchanged, because a blocked request never reaches them.
+- `tests/test_guardrails.py` and `tests/test_guard_wiring.py` run offline.
+
 ## Project status
-Days 16-24 of the 15-day roadmap are complete (63 tests passing).
+Days 16-25 of the 15-day roadmap are complete (85 tests passing).
 
 | Sprint | Days | Topic | Status |
 |---|---|---|---|
 | 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
 | 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
 | 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Done |
-| 4 | 25-27 | Tracing, semantic caching, guardrails | Not started |
+| 4 | 25-27 | Tracing, semantic caching, guardrails | Day 25 done |
 | 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
 
 Known gaps:
