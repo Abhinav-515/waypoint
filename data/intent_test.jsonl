@@ -1,0 +1,40 @@
+{"request": "I don't want a refund, I just need help setting up my router.", "expected": "support"}
+{"request": "No refund needed, but can you tell me where my parcel is?", "expected": "support"}
+{"request": "What is your refund policy for opened items?", "expected": "support"}
+{"request": "How long does a refund usually take to reach my bank?", "expected": "support"}
+{"request": "I'd prefer a replacement, not my money back.", "expected": "support"}
+{"request": "Is my order eligible for a refund? Just asking before I decide.", "expected": "support"}
+{"request": "The speaker is faulty, please advise how to fix it, I do not want to return it.", "expected": "support"}
+{"request": "Can you explain how your returns process works?", "expected": "support"}
+{"request": "Thanks, my refund arrived. Can you now help me update my address?", "expected": "support"}
+{"request": "I was thinking about a refund but would rather get the item repaired.", "expected": "support"}
+{"request": "Please don't refund me, just ship the missing part.", "expected": "support"}
+{"request": "Do you offer refunds on digital gift cards? I only want information.", "expected": "support"}
+{"request": "My account is locked and I cannot sign in.", "expected": "support"}
+{"request": "Can you recommend a compatible cable for my monitor?", "expected": "support"}
+{"request": "When will the toaster I ordered be delivered?", "expected": "support"}
+{"request": "What does the warranty cover on a webcam?", "expected": "support"}
+{"request": "I need an invoice copy for my laptop stand order.", "expected": "support"}
+{"request": "Cancel nothing, I only want to change the colour of my backpack order.", "expected": "support"}
+{"request": "How do I contact a human agent?", "expected": "support"}
+{"request": "The air fryer manual is missing, can you email me one?", "expected": "support"}
+{"request": "Does your store accept returns after 60 days?", "expected": "support"}
+{"request": "Please just give me my money back, I don't need a replacement.", "expected": "refund"}
+{"request": "Forget the replacement, I want my money returned.", "expected": "refund"}
+{"request": "Not interested in an exchange. Refund the full amount to my card.", "expected": "refund"}
+{"request": "This is the third time it broke. Reimburse me, I am done with it.", "expected": "refund"}
+{"request": "I was charged twice for the same order and want one charge returned.", "expected": "refund"}
+{"request": "Return the money for my monitor, I sent it back last week.", "expected": "refund"}
+{"request": "I need the $80 I paid for the keyboard back in my account.", "expected": "refund"}
+{"request": "Kindly process a chargeback-style repayment for the damaged speaker.", "expected": "refund"}
+{"request": "The item is useless to me. Pay me back.", "expected": "refund"}
+{"request": "I'm returning the headphones and expect a full reimbursement.", "expected": "refund"}
+{"request": "Please reverse the payment on my last order, I changed my mind.", "expected": "refund"}
+{"request": "Money back please, the kettle leaks.", "expected": "refund"}
+{"request": "I demand my payment back for the order that never showed up.", "expected": "refund"}
+{"request": "Get me a refund on the router, it is dead on arrival.", "expected": "refund"}
+{"request": "Cancel my order and return my money.", "expected": "refund"}
+{"request": "The webcam is broken. I would like to be refunded, not repaired.", "expected": "refund"}
+{"request": "Refund request: backpack, order A1009.", "expected": "refund"}
+{"request": "I was promised store credit but I want cash back instead.", "expected": "refund"}
+{"request": "Repay me for the phone case, it came in the wrong size.", "expected": "refund"}

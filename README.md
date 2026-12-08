@@ -82,14 +82,28 @@ The agent answers both document questions and database analytics, with four safe
 - The router prompt now lists what the database holds, so report questions go to document search, not SQL.
 - `tests/test_pdf_parser.py` runs offline with a fake vision function.
 
+## LoRA fine-tuning (Day 23)
+A small model is fine-tuned to classify messages as `refund` or `support`, on CPU only.
+
+    pip install -e ".[ml]"      (for CPU-only PyTorch use: pip install torch --index-url https://download.pytorch.org/whl/cpu)
+    python scripts/train_intent_lora.py data/intent_train_v2.jsonl models/intent_lora_v2
+
+- `data/` holds generated training sets (v1: 400 rows, v2: 600 rows with refund-word hard negatives)
+  and `intent_test.jsonl`, 40 held-out hard cases that never appear in training or the golden set.
+- `scripts/train_intent_lora.py` trains a LoRA adapter on DistilBERT (about 1% of parameters, about 2.5 minutes on a 2-core CPU).
+- `models/` holds the two small adapters (about 3 MB each). The base model downloads from Hugging Face.
+- Results on the 40 hard cases: v1 77.5% (31/40), v2 90.0% (36/40). v2 was built after seeing v1's mistakes,
+  so it is not a fully blind result.
+- `tests/test_intent_data.py` checks labels, leakage and adapter files, with no model calls.
+
 ## Project status
-Days 16-22 of the 15-day roadmap are complete (50 tests passing).
+Days 16-23 of the 15-day roadmap are complete (58 tests passing).
 
 | Sprint | Days | Topic | Status |
 |---|---|---|---|
 | 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
 | 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
-| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Day 22 done |
+| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Days 22-23 done |
 | 4 | 25-27 | Tracing, semantic caching, guardrails | Not started |
 | 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
 

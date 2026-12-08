@@ -1,0 +1,400 @@
+{"request": "The blender does not turn on. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Refund me for the blender please, it never arrived.", "expected": "refund"}
+{"request": "Please send my money back, the desk lamp arrived broken.", "expected": "refund"}
+{"request": "Please return my payment for the kettle, it was not what I ordered.", "expected": "refund"}
+{"request": "I want a refund for my laptop stand, it arrived broken.", "expected": "refund"}
+{"request": "Please credit my card for the monitor, it was not what I ordered.", "expected": "refund"}
+{"request": "Please send my money back, the kettle is the wrong size.", "expected": "refund"}
+{"request": "Please return my payment for the monitor, it arrived damaged.", "expected": "refund"}
+{"request": "Can I get reimbursed for the keyboard? It never arrived.", "expected": "refund"}
+{"request": "The phone case was not what I ordered. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send my money back, the laptop stand arrived damaged.", "expected": "refund"}
+{"request": "Do you sell a spare charger for the phone case?", "expected": "support"}
+{"request": "The speaker was not what I ordered. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The kettle was not what I ordered. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I need a refund of $259 for the kettle.", "expected": "refund"}
+{"request": "Please send me a replacement keyboard, the first one arrived damaged.", "expected": "support"}
+{"request": "I want to cancel and be repaid for the air fryer.", "expected": "refund"}
+{"request": "Please credit my card for the router, it does not turn on.", "expected": "refund"}
+{"request": "I want to cancel and be repaid for the toaster.", "expected": "refund"}
+{"request": "Can I get reimbursed for the kettle? It never arrived.", "expected": "refund"}
+{"request": "I want to cancel and be repaid for the desk lamp.", "expected": "refund"}
+{"request": "My monitor does not turn on. Can you help me fix it?", "expected": "support"}
+{"request": "The router is the wrong size. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send my money back, the toaster was not what I ordered.", "expected": "refund"}
+{"request": "My air fryer stopped working after two days. Can you help me fix it?", "expected": "support"}
+{"request": "The toaster arrived damaged. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I need a refund of $243 for the speaker.", "expected": "refund"}
+{"request": "I want a refund for my monitor, it has a cracked screen.", "expected": "refund"}
+{"request": "Please send my money back, the keyboard stopped working after two days.", "expected": "refund"}
+{"request": "Please send me a replacement headphones, the first one never arrived.", "expected": "support"}
+{"request": "My laptop stand arrived damaged. Can you help me fix it?", "expected": "support"}
+{"request": "Please send me a replacement desk lamp, the first one does not turn on.", "expected": "support"}
+{"request": "I want to cancel and be repaid for the headphones.", "expected": "refund"}
+{"request": "I want a refund for my headphones, it arrived broken.", "expected": "refund"}
+{"request": "I'd like my money back. The phone case is the wrong size.", "expected": "refund"}
+{"request": "I am requesting a full refund on my blender.", "expected": "refund"}
+{"request": "My kettle has a cracked screen. Can you help me fix it?", "expected": "support"}
+{"request": "My blender arrived broken. Can you help me fix it?", "expected": "support"}
+{"request": "Please send me a replacement speaker, the first one never arrived.", "expected": "support"}
+{"request": "I need a refund of $215 for the backpack.", "expected": "refund"}
+{"request": "My speaker was not what I ordered. Can you help me fix it?", "expected": "support"}
+{"request": "I am requesting a full refund on my laptop stand.", "expected": "refund"}
+{"request": "Please send me a replacement air fryer, the first one arrived broken.", "expected": "support"}
+{"request": "The blender is the wrong size. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please return my payment for the keyboard, it arrived damaged.", "expected": "refund"}
+{"request": "I need a refund of $109 for the laptop stand.", "expected": "refund"}
+{"request": "I need a refund of $238 for the air fryer.", "expected": "refund"}
+{"request": "Please send me a replacement webcam, the first one does not turn on.", "expected": "support"}
+{"request": "Please send me a replacement desk lamp, the first one stopped working after two days.", "expected": "support"}
+{"request": "How do I set up my backpack?", "expected": "support"}
+{"request": "The keyboard arrived damaged. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Refund me for the air fryer please, it never arrived.", "expected": "refund"}
+{"request": "Refund me for the kettle please, it arrived damaged.", "expected": "refund"}
+{"request": "Give me my money back for the speaker, I do not want it any more.", "expected": "refund"}
+{"request": "My blender never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "The router arrived damaged. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I'd like my money back. The webcam arrived damaged.", "expected": "refund"}
+{"request": "My keyboard never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "I'd like my money back. The keyboard arrived damaged.", "expected": "refund"}
+{"request": "I'd like my money back. The headphones has a cracked screen.", "expected": "refund"}
+{"request": "Do you sell a spare charger for the backpack?", "expected": "support"}
+{"request": "I want to cancel and be repaid for the kettle.", "expected": "refund"}
+{"request": "Please send my money back, the laptop stand stopped working after two days.", "expected": "refund"}
+{"request": "The kettle arrived broken. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I am requesting a full refund on my kettle.", "expected": "refund"}
+{"request": "Can you change the delivery address for my kettle order?", "expected": "support"}
+{"request": "Please send me a replacement keyboard, the first one arrived broken.", "expected": "support"}
+{"request": "Where is my headphones? I need a tracking update.", "expected": "support"}
+{"request": "I need a refund of $245 for the headphones.", "expected": "refund"}
+{"request": "The speaker does not turn on. I expect my money back.", "expected": "refund"}
+{"request": "I need a refund of $268 for the keyboard.", "expected": "refund"}
+{"request": "The kettle never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I want to cancel and be repaid for the speaker.", "expected": "refund"}
+{"request": "The laptop stand does not turn on. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send my money back, the headphones was not what I ordered.", "expected": "refund"}
+{"request": "The router was not what I ordered. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send me a replacement blender, the first one is the wrong size.", "expected": "support"}
+{"request": "Please credit my card for the backpack, it stopped working after two days.", "expected": "refund"}
+{"request": "Can you change the delivery address for my desk lamp order?", "expected": "support"}
+{"request": "Please credit my card for the toaster, it does not turn on.", "expected": "refund"}
+{"request": "Refund me for the headphones please, it was not what I ordered.", "expected": "refund"}
+{"request": "Please send me a replacement router, the first one does not turn on.", "expected": "support"}
+{"request": "Refund me for the air fryer please, it is the wrong size.", "expected": "refund"}
+{"request": "The headphones arrived broken. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send me a replacement blender, the first one does not turn on.", "expected": "support"}
+{"request": "The backpack is the wrong size. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The toaster was not what I ordered. I expect my money back.", "expected": "refund"}
+{"request": "I need a refund of $195 for the desk lamp.", "expected": "refund"}
+{"request": "Can you change the delivery address for my router order?", "expected": "support"}
+{"request": "I'd like my money back. The toaster does not turn on.", "expected": "refund"}
+{"request": "Please send my money back, the air fryer arrived damaged.", "expected": "refund"}
+{"request": "Please send me a replacement keyboard, the first one is the wrong size.", "expected": "support"}
+{"request": "Refund me for the keyboard please, it does not turn on.", "expected": "refund"}
+{"request": "I want a refund for my router, it was not what I ordered.", "expected": "refund"}
+{"request": "Where is my webcam? I need a tracking update.", "expected": "support"}
+{"request": "Do you sell a spare charger for the blender?", "expected": "support"}
+{"request": "The desk lamp never arrived. I expect my money back.", "expected": "refund"}
+{"request": "The air fryer has a cracked screen. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I need help understanding the warranty on my router.", "expected": "support"}
+{"request": "I need a refund of $128 for the router.", "expected": "refund"}
+{"request": "Please return my payment for the router, it is the wrong size.", "expected": "refund"}
+{"request": "Please return my payment for the air fryer, it was not what I ordered.", "expected": "refund"}
+{"request": "The desk lamp never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send me a replacement phone case, the first one never arrived.", "expected": "support"}
+{"request": "I want a refund for my air fryer, it arrived damaged.", "expected": "refund"}
+{"request": "Please send me a replacement blender, the first one was not what I ordered.", "expected": "support"}
+{"request": "Please credit my card for the keyboard, it does not turn on.", "expected": "refund"}
+{"request": "Please send me a replacement laptop stand, the first one has a cracked screen.", "expected": "support"}
+{"request": "I need a refund of $279 for the keyboard.", "expected": "refund"}
+{"request": "I need a refund of $243 for the desk lamp.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my phone case.", "expected": "support"}
+{"request": "Refund me for the air fryer please, it does not turn on.", "expected": "refund"}
+{"request": "How do I set up my toaster?", "expected": "support"}
+{"request": "My keyboard arrived damaged. Can you help me fix it?", "expected": "support"}
+{"request": "The phone case never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send my money back, the monitor has a cracked screen.", "expected": "refund"}
+{"request": "I want a refund for my desk lamp, it has a cracked screen.", "expected": "refund"}
+{"request": "The phone case was not what I ordered. I expect my money back.", "expected": "refund"}
+{"request": "The monitor is the wrong size. I expect my money back.", "expected": "refund"}
+{"request": "Do you sell a spare charger for the speaker?", "expected": "support"}
+{"request": "The air fryer is the wrong size. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "My kettle does not turn on. Can you help me fix it?", "expected": "support"}
+{"request": "I need help understanding the warranty on my blender.", "expected": "support"}
+{"request": "My desk lamp never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "Refund me for the monitor please, it never arrived.", "expected": "refund"}
+{"request": "Give me my money back for the toaster, I do not want it any more.", "expected": "refund"}
+{"request": "How do I set up my air fryer?", "expected": "support"}
+{"request": "I need a refund of $97 for the kettle.", "expected": "refund"}
+{"request": "The webcam arrived broken. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send my money back, the headphones arrived broken.", "expected": "refund"}
+{"request": "Refund me for the monitor please, it does not turn on.", "expected": "refund"}
+{"request": "I want a refund for my air fryer, it is the wrong size.", "expected": "refund"}
+{"request": "Please return my payment for the kettle, it does not turn on.", "expected": "refund"}
+{"request": "Please send me a replacement air fryer, the first one never arrived.", "expected": "support"}
+{"request": "My phone case arrived damaged. Can you help me fix it?", "expected": "support"}
+{"request": "Please send me a replacement blender, the first one stopped working after two days.", "expected": "support"}
+{"request": "Do you sell a spare charger for the webcam?", "expected": "support"}
+{"request": "Do you sell a spare charger for the laptop stand?", "expected": "support"}
+{"request": "Do you sell a spare charger for the kettle?", "expected": "support"}
+{"request": "Please send me a replacement air fryer, the first one has a cracked screen.", "expected": "support"}
+{"request": "How do I set up my headphones?", "expected": "support"}
+{"request": "How do I set up my webcam?", "expected": "support"}
+{"request": "Please credit my card for the backpack, it is the wrong size.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my kettle.", "expected": "support"}
+{"request": "I need help understanding the warranty on my laptop stand.", "expected": "support"}
+{"request": "Please send me a replacement backpack, the first one stopped working after two days.", "expected": "support"}
+{"request": "I want a refund for my headphones, it arrived damaged.", "expected": "refund"}
+{"request": "I'd like my money back. The webcam is the wrong size.", "expected": "refund"}
+{"request": "The speaker never arrived. I expect my money back.", "expected": "refund"}
+{"request": "I'd like my money back. The kettle is the wrong size.", "expected": "refund"}
+{"request": "Please send me a replacement router, the first one was not what I ordered.", "expected": "support"}
+{"request": "My backpack has a cracked screen. Can you help me fix it?", "expected": "support"}
+{"request": "Please return my payment for the headphones, it never arrived.", "expected": "refund"}
+{"request": "How do I set up my speaker?", "expected": "support"}
+{"request": "Please send my money back, the keyboard is the wrong size.", "expected": "refund"}
+{"request": "The toaster arrived damaged. I expect my money back.", "expected": "refund"}
+{"request": "Please send me a replacement desk lamp, the first one arrived broken.", "expected": "support"}
+{"request": "The router arrived broken. I expect my money back.", "expected": "refund"}
+{"request": "Please credit my card for the speaker, it does not turn on.", "expected": "refund"}
+{"request": "Can you change the delivery address for my air fryer order?", "expected": "support"}
+{"request": "Please send me a replacement toaster, the first one never arrived.", "expected": "support"}
+{"request": "My air fryer was not what I ordered. Can you help me fix it?", "expected": "support"}
+{"request": "Can you change the delivery address for my laptop stand order?", "expected": "support"}
+{"request": "Can I get reimbursed for the keyboard? It has a cracked screen.", "expected": "refund"}
+{"request": "Where is my laptop stand? I need a tracking update.", "expected": "support"}
+{"request": "I am requesting a full refund on my air fryer.", "expected": "refund"}
+{"request": "I am requesting a full refund on my phone case.", "expected": "refund"}
+{"request": "Can you change the delivery address for my phone case order?", "expected": "support"}
+{"request": "Refund me for the laptop stand please, it has a cracked screen.", "expected": "refund"}
+{"request": "I'd like my money back. The webcam does not turn on.", "expected": "refund"}
+{"request": "Please send my money back, the toaster never arrived.", "expected": "refund"}
+{"request": "I want a refund for my router, it stopped working after two days.", "expected": "refund"}
+{"request": "My webcam never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "Please send my money back, the speaker was not what I ordered.", "expected": "refund"}
+{"request": "I want a refund for my headphones, it was not what I ordered.", "expected": "refund"}
+{"request": "Can I get reimbursed for the backpack? It arrived damaged.", "expected": "refund"}
+{"request": "How do I set up my kettle?", "expected": "support"}
+{"request": "I need a refund of $200 for the headphones.", "expected": "refund"}
+{"request": "Can you change the delivery address for my keyboard order?", "expected": "support"}
+{"request": "Refund me for the speaker please, it stopped working after two days.", "expected": "refund"}
+{"request": "Please credit my card for the backpack, it arrived broken.", "expected": "refund"}
+{"request": "I need a refund of $210 for the monitor.", "expected": "refund"}
+{"request": "Please credit my card for the air fryer, it was not what I ordered.", "expected": "refund"}
+{"request": "My toaster is the wrong size. Can you help me fix it?", "expected": "support"}
+{"request": "How do I set up my laptop stand?", "expected": "support"}
+{"request": "I need help understanding the warranty on my keyboard.", "expected": "support"}
+{"request": "My webcam does not turn on. Can you help me fix it?", "expected": "support"}
+{"request": "Please credit my card for the desk lamp, it stopped working after two days.", "expected": "refund"}
+{"request": "My blender does not turn on. Can you help me fix it?", "expected": "support"}
+{"request": "Refund me for the toaster please, it arrived damaged.", "expected": "refund"}
+{"request": "The headphones has a cracked screen. I expect my money back.", "expected": "refund"}
+{"request": "Please credit my card for the kettle, it was not what I ordered.", "expected": "refund"}
+{"request": "Can I update the email address on my account?", "expected": "support"}
+{"request": "I'd like my money back. The desk lamp is the wrong size.", "expected": "refund"}
+{"request": "The speaker stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I want to cancel and be repaid for the blender.", "expected": "refund"}
+{"request": "What are your opening hours for phone support?", "expected": "support"}
+{"request": "Please send me a replacement speaker, the first one stopped working after two days.", "expected": "support"}
+{"request": "Refund me for the desk lamp please, it never arrived.", "expected": "refund"}
+{"request": "Please send me a replacement monitor, the first one arrived damaged.", "expected": "support"}
+{"request": "The blender has a cracked screen. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I'd like my money back. The blender was not what I ordered.", "expected": "refund"}
+{"request": "Please send me a replacement backpack, the first one has a cracked screen.", "expected": "support"}
+{"request": "Can you change the delivery address for my toaster order?", "expected": "support"}
+{"request": "I'd like my money back. The router was not what I ordered.", "expected": "refund"}
+{"request": "Please send me a replacement kettle, the first one stopped working after two days.", "expected": "support"}
+{"request": "Can you change the delivery address for my backpack order?", "expected": "support"}
+{"request": "Please send me a replacement keyboard, the first one has a cracked screen.", "expected": "support"}
+{"request": "I need help understanding the warranty on my monitor.", "expected": "support"}
+{"request": "Please return my payment for the laptop stand, it stopped working after two days.", "expected": "refund"}
+{"request": "I need a refund of $92 for the headphones.", "expected": "refund"}
+{"request": "Can I get reimbursed for the monitor? It arrived broken.", "expected": "refund"}
+{"request": "Give me my money back for the kettle, I do not want it any more.", "expected": "refund"}
+{"request": "Where is my air fryer? I need a tracking update.", "expected": "support"}
+{"request": "Where is my toaster? I need a tracking update.", "expected": "support"}
+{"request": "Can I get reimbursed for the blender? It never arrived.", "expected": "refund"}
+{"request": "How do I set up my router?", "expected": "support"}
+{"request": "My kettle never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "My air fryer does not turn on. Can you help me fix it?", "expected": "support"}
+{"request": "Give me my money back for the laptop stand, I do not want it any more.", "expected": "refund"}
+{"request": "The kettle has a cracked screen. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "How do I set up my phone case?", "expected": "support"}
+{"request": "Do you sell a spare charger for the headphones?", "expected": "support"}
+{"request": "Please send me a replacement webcam, the first one was not what I ordered.", "expected": "support"}
+{"request": "I'd like my money back. The keyboard has a cracked screen.", "expected": "refund"}
+{"request": "My air fryer has a cracked screen. Can you help me fix it?", "expected": "support"}
+{"request": "Please send me a replacement air fryer, the first one is the wrong size.", "expected": "support"}
+{"request": "Do you sell a spare charger for the air fryer?", "expected": "support"}
+{"request": "The headphones is the wrong size. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please return my payment for the toaster, it arrived broken.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my desk lamp.", "expected": "support"}
+{"request": "Please send me a replacement router, the first one is the wrong size.", "expected": "support"}
+{"request": "Please send my money back, the backpack does not turn on.", "expected": "refund"}
+{"request": "The desk lamp is the wrong size. I expect my money back.", "expected": "refund"}
+{"request": "Refund me for the air fryer please, it stopped working after two days.", "expected": "refund"}
+{"request": "I need a refund of $206 for the speaker.", "expected": "refund"}
+{"request": "Please send my money back, the air fryer has a cracked screen.", "expected": "refund"}
+{"request": "Refund me for the monitor please, it arrived broken.", "expected": "refund"}
+{"request": "Where is my backpack? I need a tracking update.", "expected": "support"}
+{"request": "Please send me a replacement backpack, the first one was not what I ordered.", "expected": "support"}
+{"request": "Can I get reimbursed for the air fryer? It arrived damaged.", "expected": "refund"}
+{"request": "The blender stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The laptop stand never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I need a refund of $183 for the backpack.", "expected": "refund"}
+{"request": "The desk lamp stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I need help understanding the warranty on my backpack.", "expected": "support"}
+{"request": "Where is my blender? I need a tracking update.", "expected": "support"}
+{"request": "I am requesting a full refund on my monitor.", "expected": "refund"}
+{"request": "My router has a cracked screen. Can you help me fix it?", "expected": "support"}
+{"request": "My backpack was not what I ordered. Can you help me fix it?", "expected": "support"}
+{"request": "I'd like my money back. The air fryer was not what I ordered.", "expected": "refund"}
+{"request": "How do I reset the password on my account?", "expected": "support"}
+{"request": "My monitor was not what I ordered. Can you help me fix it?", "expected": "support"}
+{"request": "Can I get reimbursed for the headphones? It never arrived.", "expected": "refund"}
+{"request": "The blender is the wrong size. I expect my money back.", "expected": "refund"}
+{"request": "I want a refund for my air fryer, it arrived broken.", "expected": "refund"}
+{"request": "Do you sell a spare charger for the keyboard?", "expected": "support"}
+{"request": "Where is my speaker? I need a tracking update.", "expected": "support"}
+{"request": "My air fryer arrived damaged. Can you help me fix it?", "expected": "support"}
+{"request": "Please send me a replacement blender, the first one never arrived.", "expected": "support"}
+{"request": "Give me my money back for the router, I do not want it any more.", "expected": "refund"}
+{"request": "The phone case stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please credit my card for the headphones, it arrived damaged.", "expected": "refund"}
+{"request": "Please return my payment for the backpack, it stopped working after two days.", "expected": "refund"}
+{"request": "Where is my keyboard? I need a tracking update.", "expected": "support"}
+{"request": "Refund me for the kettle please, it has a cracked screen.", "expected": "refund"}
+{"request": "The headphones arrived damaged. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Refund me for the keyboard please, it is the wrong size.", "expected": "refund"}
+{"request": "Can you change the delivery address for my speaker order?", "expected": "support"}
+{"request": "The monitor has a cracked screen. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Can you change the delivery address for my blender order?", "expected": "support"}
+{"request": "How do I set up my monitor?", "expected": "support"}
+{"request": "I'd like my money back. The kettle does not turn on.", "expected": "refund"}
+{"request": "I need a refund of $51 for the desk lamp.", "expected": "refund"}
+{"request": "Refund me for the phone case please, it was not what I ordered.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my webcam.", "expected": "support"}
+{"request": "My monitor is the wrong size. Can you help me fix it?", "expected": "support"}
+{"request": "Please send my money back, the speaker stopped working after two days.", "expected": "refund"}
+{"request": "Where is my phone case? I need a tracking update.", "expected": "support"}
+{"request": "The router stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The phone case does not turn on. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I want a refund for my desk lamp, it does not turn on.", "expected": "refund"}
+{"request": "Can I get reimbursed for the phone case? It is the wrong size.", "expected": "refund"}
+{"request": "The kettle is the wrong size. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "I want to cancel and be repaid for the backpack.", "expected": "refund"}
+{"request": "Please send me a replacement laptop stand, the first one stopped working after two days.", "expected": "support"}
+{"request": "The kettle stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Do you sell a spare charger for the router?", "expected": "support"}
+{"request": "I am requesting a full refund on my backpack.", "expected": "refund"}
+{"request": "Refund me for the webcam please, it has a cracked screen.", "expected": "refund"}
+{"request": "Please credit my card for the keyboard, it is the wrong size.", "expected": "refund"}
+{"request": "I am requesting a full refund on my keyboard.", "expected": "refund"}
+{"request": "The air fryer never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "How do I set up my blender?", "expected": "support"}
+{"request": "Refund me for the blender please, it has a cracked screen.", "expected": "refund"}
+{"request": "The headphones does not turn on. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please return my payment for the keyboard, it was not what I ordered.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my headphones.", "expected": "support"}
+{"request": "Can I get reimbursed for the blender? It has a cracked screen.", "expected": "refund"}
+{"request": "Refund me for the kettle please, it arrived broken.", "expected": "refund"}
+{"request": "I need a refund of $260 for the router.", "expected": "refund"}
+{"request": "Please send my money back, the headphones is the wrong size.", "expected": "refund"}
+{"request": "Please send my money back, the phone case was not what I ordered.", "expected": "refund"}
+{"request": "I want a refund for my webcam, it arrived damaged.", "expected": "refund"}
+{"request": "Please return my payment for the webcam, it arrived damaged.", "expected": "refund"}
+{"request": "Where is my monitor? I need a tracking update.", "expected": "support"}
+{"request": "I want to cancel and be repaid for the webcam.", "expected": "refund"}
+{"request": "My toaster stopped working after two days. Can you help me fix it?", "expected": "support"}
+{"request": "Please credit my card for the laptop stand, it was not what I ordered.", "expected": "refund"}
+{"request": "The desk lamp arrived broken. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send my money back, the monitor was not what I ordered.", "expected": "refund"}
+{"request": "The toaster stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Do you sell a spare charger for the desk lamp?", "expected": "support"}
+{"request": "Refund me for the desk lamp please, it arrived broken.", "expected": "refund"}
+{"request": "The keyboard arrived broken. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Refund me for the router please, it is the wrong size.", "expected": "refund"}
+{"request": "Please return my payment for the air fryer, it is the wrong size.", "expected": "refund"}
+{"request": "Please return my payment for the kettle, it has a cracked screen.", "expected": "refund"}
+{"request": "Do you sell a spare charger for the monitor?", "expected": "support"}
+{"request": "Please return my payment for the speaker, it was not what I ordered.", "expected": "refund"}
+{"request": "Can I get reimbursed for the laptop stand? It was not what I ordered.", "expected": "refund"}
+{"request": "Please return my payment for the laptop stand, it arrived damaged.", "expected": "refund"}
+{"request": "Can I get reimbursed for the webcam? It stopped working after two days.", "expected": "refund"}
+{"request": "Please credit my card for the speaker, it was not what I ordered.", "expected": "refund"}
+{"request": "The phone case arrived broken. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send me a replacement speaker, the first one has a cracked screen.", "expected": "support"}
+{"request": "Can you change the delivery address for my monitor order?", "expected": "support"}
+{"request": "The phone case does not turn on. I expect my money back.", "expected": "refund"}
+{"request": "My speaker stopped working after two days. Can you help me fix it?", "expected": "support"}
+{"request": "The monitor was not what I ordered. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The keyboard never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The desk lamp was not what I ordered. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "The monitor stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send me a replacement toaster, the first one arrived broken.", "expected": "support"}
+{"request": "I need a refund of $179 for the blender.", "expected": "refund"}
+{"request": "Can I get reimbursed for the keyboard? It arrived broken.", "expected": "refund"}
+{"request": "I want a refund for my air fryer, it does not turn on.", "expected": "refund"}
+{"request": "Can I get reimbursed for the phone case? It never arrived.", "expected": "refund"}
+{"request": "Refund me for the blender please, it stopped working after two days.", "expected": "refund"}
+{"request": "Please credit my card for the laptop stand, it has a cracked screen.", "expected": "refund"}
+{"request": "How do I set up my keyboard?", "expected": "support"}
+{"request": "The webcam arrived damaged. I expect my money back.", "expected": "refund"}
+{"request": "Refund me for the monitor please, it arrived damaged.", "expected": "refund"}
+{"request": "Please send me a replacement router, the first one stopped working after two days.", "expected": "support"}
+{"request": "Please credit my card for the laptop stand, it is the wrong size.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my speaker.", "expected": "support"}
+{"request": "Do you sell a spare charger for the toaster?", "expected": "support"}
+{"request": "Please return my payment for the kettle, it is the wrong size.", "expected": "refund"}
+{"request": "Refund me for the phone case please, it stopped working after two days.", "expected": "refund"}
+{"request": "The laptop stand stopped working after two days. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "My headphones was not what I ordered. Can you help me fix it?", "expected": "support"}
+{"request": "I'd like my money back. The blender never arrived.", "expected": "refund"}
+{"request": "I'd like my money back. The laptop stand never arrived.", "expected": "refund"}
+{"request": "I want to cancel and be repaid for the keyboard.", "expected": "refund"}
+{"request": "The desk lamp arrived damaged. I expect my money back.", "expected": "refund"}
+{"request": "Please send me a replacement kettle, the first one does not turn on.", "expected": "support"}
+{"request": "Where is my router? I need a tracking update.", "expected": "support"}
+{"request": "I'd like my money back. The speaker has a cracked screen.", "expected": "refund"}
+{"request": "My phone case never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "Please credit my card for the kettle, it has a cracked screen.", "expected": "refund"}
+{"request": "I need help understanding the warranty on my toaster.", "expected": "support"}
+{"request": "My laptop stand stopped working after two days. Can you help me fix it?", "expected": "support"}
+{"request": "I am requesting a full refund on my router.", "expected": "refund"}
+{"request": "I want a refund for my kettle, it does not turn on.", "expected": "refund"}
+{"request": "I want a refund for my toaster, it never arrived.", "expected": "refund"}
+{"request": "Please send me a replacement monitor, the first one arrived broken.", "expected": "support"}
+{"request": "Can I get reimbursed for the phone case? It was not what I ordered.", "expected": "refund"}
+{"request": "I need a refund of $262 for the phone case.", "expected": "refund"}
+{"request": "Can you change the delivery address for my headphones order?", "expected": "support"}
+{"request": "Please credit my card for the webcam, it does not turn on.", "expected": "refund"}
+{"request": "Please send me a replacement monitor, the first one never arrived.", "expected": "support"}
+{"request": "I want to cancel and be repaid for the monitor.", "expected": "refund"}
+{"request": "The toaster never arrived. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please send me a replacement webcam, the first one is the wrong size.", "expected": "support"}
+{"request": "I need a refund of $92 for the monitor.", "expected": "refund"}
+{"request": "How long does express shipping take?", "expected": "support"}
+{"request": "My phone case stopped working after two days. Can you help me fix it?", "expected": "support"}
+{"request": "Can I get reimbursed for the blender? It stopped working after two days.", "expected": "refund"}
+{"request": "Please return my payment for the laptop stand, it is the wrong size.", "expected": "refund"}
+{"request": "I want a refund for my toaster, it is the wrong size.", "expected": "refund"}
+{"request": "Please send my money back, the blender arrived broken.", "expected": "refund"}
+{"request": "My kettle arrived damaged. Can you help me fix it?", "expected": "support"}
+{"request": "My blender is the wrong size. Can you help me fix it?", "expected": "support"}
+{"request": "The blender has a cracked screen. I expect my money back.", "expected": "refund"}
+{"request": "Please send my money back, the desk lamp is the wrong size.", "expected": "refund"}
+{"request": "My router arrived broken. Can you help me fix it?", "expected": "support"}
+{"request": "How do I set up my desk lamp?", "expected": "support"}
+{"request": "The keyboard does not turn on. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "My monitor never arrived. Can you help me fix it?", "expected": "support"}
+{"request": "Please send me a replacement toaster, the first one was not what I ordered.", "expected": "support"}
+{"request": "Please send my money back, the webcam arrived broken.", "expected": "refund"}
+{"request": "Please send me a replacement toaster, the first one arrived damaged.", "expected": "support"}
+{"request": "Give me my money back for the blender, I do not want it any more.", "expected": "refund"}
+{"request": "Where is my desk lamp? I need a tracking update.", "expected": "support"}
+{"request": "I need help understanding the warranty on my air fryer.", "expected": "support"}
+{"request": "The laptop stand has a cracked screen. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please return my payment for the monitor, it is the wrong size.", "expected": "refund"}
+{"request": "Please send me a replacement laptop stand, the first one arrived broken.", "expected": "support"}
+{"request": "The speaker does not turn on. What troubleshooting steps do you suggest?", "expected": "support"}
+{"request": "Please credit my card for the webcam, it was not what I ordered.", "expected": "refund"}
