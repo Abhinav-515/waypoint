@@ -7,7 +7,13 @@ from waypoint.graph import Intent, RefundDraft, build_graph, route_quality
 GOOD = RefundDraft(message="Refund $49.99 issued.", reason="item damaged")
 BAD = RefundDraft(message="Refund issued.", reason="")
 
-ORDER = {"order_id": "A1001", "customer_id": "C001", "item": "Blender", "amount": 49.99, "status": "delivered"}
+ORDER = {
+    "order_id": "A1001",
+    "customer_id": "C001",
+    "item": "Blender",
+    "amount": 49.99,
+    "status": "delivered",
+}
 
 
 def make_fake_llm(intent, drafts):
@@ -33,8 +39,13 @@ def fake_mcp(response):
 def start(monkeypatch, intent, drafts, mcp_response=None, extra=None):
     monkeypatch.setattr(graph_module.llm, "call_llm", make_fake_llm(intent, drafts))
     monkeypatch.setattr(
-        graph_module.mcp_client, "call_tool",
-        fake_mcp(mcp_response if mcp_response is not None else {"found": True, "order": ORDER}),
+        graph_module.mcp_client,
+        "call_tool",
+        fake_mcp(
+            mcp_response
+            if mcp_response is not None
+            else {"found": True, "order": ORDER}
+        ),
     )
     g = build_graph(InMemorySaver())
     config = {"configurable": {"thread_id": "t1"}}
@@ -92,7 +103,9 @@ def test_unknown_order_stops_early(monkeypatch):
 
 def test_already_refunded_order_stops(monkeypatch):
     refunded = {**ORDER, "status": "refunded"}
-    g, config = start(monkeypatch, "refund", [], mcp_response={"found": True, "order": refunded})
+    g, config = start(
+        monkeypatch, "refund", [], mcp_response={"found": True, "order": refunded}
+    )
     snap = g.get_state(config)
     assert snap.next == ()
     assert "already refunded" in snap.values["result"]
@@ -128,4 +141,7 @@ def test_route_quality_rules():
     ok = {"draft": "Refund $10.00", "reason": "late", "attempts": 1, "amount": 10.0}
     assert route_quality(ok) == "done"
     assert route_quality({**ok, "reason": ""}) == "retry"
-    assert route_quality({"draft": "x", "reason": "", "attempts": 3, "amount": 10.0}) == "done"
+    assert (
+        route_quality({"draft": "x", "reason": "", "attempts": 3, "amount": 10.0})
+        == "done"
+    )

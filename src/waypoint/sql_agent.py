@@ -3,6 +3,7 @@ import time
 
 from pydantic import BaseModel
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from waypoint.config import MODEL_FAST, MODEL_SMART, READONLY_DATABASE_URL
 from waypoint.gemini_fallback import mark_smart_exhausted, smart_available
@@ -22,7 +23,9 @@ def ro_engine():
     global _engine
     if _engine is None:
         if not READONLY_DATABASE_URL:
-            raise RuntimeError("READONLY_DATABASE_URL is not set. Run the read-only role step.")
+            raise RuntimeError(
+                "READONLY_DATABASE_URL is not set. Run the read-only role step."
+            )
         _engine = create_engine(READONLY_DATABASE_URL)
     return _engine
 
@@ -106,12 +109,24 @@ def answer_question(question, max_tries=3):
             dry_run(clean)
             columns, rows = run_query(clean)
             attempts.append({"sql": sql, "error": None})
-            return {"ok": True, "sql": clean, "columns": columns, "rows": rows, "attempts": attempts}
-        except Exception as exc:
+            return {
+                "ok": True,
+                "sql": clean,
+                "columns": columns,
+                "rows": rows,
+                "attempts": attempts,
+            }
+        except (ValueError, SQLAlchemyError) as exc:
             error = str(getattr(exc, "orig", exc)).splitlines()[0]
             previous = sql
             attempts.append({"sql": sql, "error": error})
-    return {"ok": False, "sql": previous, "columns": [], "rows": [], "attempts": attempts}
+    return {
+        "ok": False,
+        "sql": previous,
+        "columns": [],
+        "rows": [],
+        "attempts": attempts,
+    }
 
 
 def _ask(prompt):

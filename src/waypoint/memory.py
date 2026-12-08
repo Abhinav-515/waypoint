@@ -60,4 +60,9 @@ def recall(question, entity_type, entity_id, k=3):
                   from entity_memory where entity_type = :t and entity_id = :i
                   order by embedding <=> cast(:q as vector) limit :k""")
     with engine.connect() as conn:
-        return [tuple(r) for r in conn.execute(sql, {"q": q, "t": entity_type, "i": entity_id, "k": k})]
+        return [
+            tuple(r)
+            for r in conn.execute(
+                sql, {"q": q, "t": entity_type, "i": entity_id, "k": k}
+            )
+        ]

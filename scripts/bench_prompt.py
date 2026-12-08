@@ -36,11 +36,17 @@ OPTIMIZED = (
 PROMPTS = {"base": BASE, "optimized": OPTIMIZED}
 
 variant = sys.argv[1]
-rows = [json.loads(l) for l in Path("data/intent_bench20.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+rows = [
+    json.loads(l)
+    for l in Path("data/intent_bench20.jsonl").read_text(encoding="utf-8").splitlines()
+    if l.strip()
+]
 client = llm._get_client()
 from google.genai import types
 
-cfg = types.GenerateContentConfig(temperature=0, response_mime_type="application/json", response_schema=Intent)
+cfg = types.GenerateContentConfig(
+    temperature=0, response_mime_type="application/json", response_schema=Intent
+)
 done, lat, tin, tout, misses = [], [], 0, 0, []
 skip, carried_ms = 0, 0.0
 prev = Path(f"results/bench_{variant}.json")
@@ -58,11 +64,15 @@ for r in rows[skip:]:
         time.sleep(wait)
         s = time.perf_counter()
         try:
-            res = client.models.generate_content(model=MODEL_FAST, contents=prompt, config=cfg)
+            res = client.models.generate_content(
+                model=MODEL_FAST, contents=prompt, config=cfg
+            )
             break
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             if "503" not in str(e) and "UNAVAILABLE" not in str(e):
-                print("STOPPED after", len(done), "calls:", type(e).__name__, str(e)[:150])
+                print(
+                    "STOPPED after", len(done), "calls:", type(e).__name__, str(e)[:150]
+                )
                 break
             print("503 overloaded, retrying...")
     if res is None:
@@ -77,12 +87,22 @@ for r in rows[skip:]:
         misses.append({"expected": r["expected"], "got": got, "request": r["request"]})
     time.sleep(1)
 
-out = {"variant": variant, "model": MODEL_FAST, "n": len(done), "correct": sum(done),
-       "accuracy": round(sum(done) / len(done), 3) if done else None,
-       "latency_ms_mean": round((carried_ms + sum(lat)) / len(done), 1) if done else None,
-       "latency_ms_median": round(statistics.median(lat), 1) if lat else None,
-       "input_tokens": tin, "output_tokens": tout, "misses": misses, "complete": len(done) == len(rows)}
-Path(f"results/bench_{variant}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+out = {
+    "variant": variant,
+    "model": MODEL_FAST,
+    "n": len(done),
+    "correct": sum(done),
+    "accuracy": round(sum(done) / len(done), 3) if done else None,
+    "latency_ms_mean": round((carried_ms + sum(lat)) / len(done), 1) if done else None,
+    "latency_ms_median": round(statistics.median(lat), 1) if lat else None,
+    "input_tokens": tin,
+    "output_tokens": tout,
+    "misses": misses,
+    "complete": len(done) == len(rows),
+}
+Path(f"results/bench_{variant}.json").write_text(
+    json.dumps(out, indent=2), encoding="utf-8"
+)
 print({k: v for k, v in out.items() if k != "misses"})
 for m in misses:
     print("MISS expected", m["expected"], "->", m["got"], "|", m["request"])

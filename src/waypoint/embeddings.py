@@ -1,4 +1,4 @@
-﻿from google.genai import types
+from google.genai import types
 
 from waypoint.llm import _get_client
 
@@ -14,6 +14,8 @@ def embed_texts(texts, task="RETRIEVAL_DOCUMENT"):
     res = _get_client().models.embed_content(
         model=EMBED_MODEL,
         contents=list(texts),
-        config=types.EmbedContentConfig(task_type=task, output_dimensionality=EMBED_DIM),
+        config=types.EmbedContentConfig(
+            task_type=task, output_dimensionality=EMBED_DIM
+        ),
     )
     return [e.values for e in res.embeddings]

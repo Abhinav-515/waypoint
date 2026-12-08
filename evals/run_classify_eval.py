@@ -17,10 +17,14 @@ def main():
         got = classify({"request": case["request"]})["intent"]
         ok = got == case["expected"]
         correct += int(ok)
-        print("PASS" if ok else "FAIL", case["expected"], "->", got, "|", case["request"])
+        print(
+            "PASS" if ok else "FAIL", case["expected"], "->", got, "|", case["request"]
+        )
         time.sleep(1)
     accuracy = correct / len(cases)
-    print(f"\nAccuracy: {correct}/{len(cases)} = {accuracy:.0%} (threshold {THRESHOLD:.0%})")
+    print(
+        f"\nAccuracy: {correct}/{len(cases)} = {accuracy:.0%} (threshold {THRESHOLD:.0%})"
+    )
     sys.exit(0 if accuracy >= THRESHOLD else 1)
 
 

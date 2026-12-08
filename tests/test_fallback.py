@@ -7,7 +7,7 @@ def test_smart_is_skipped_after_a_429(monkeypatch):
     def fake(prompt, model, schema=None):
         used.append(model)
         if model == agent.MODEL_SMART:
-            raise Exception("429 RESOURCE_EXHAUSTED")
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
         return "ok"
 
     monkeypatch.setattr(agent, "call_llm", fake)
@@ -28,7 +28,7 @@ def test_smart_is_tried_again_after_the_skip_expires(monkeypatch):
 def test_503_does_not_mark_smart_exhausted(monkeypatch):
     def fake(prompt, model, schema=None):
         if model == agent.MODEL_SMART:
-            raise Exception("503 UNAVAILABLE")
+            raise RuntimeError("503 UNAVAILABLE")
         return "ok"
 
     monkeypatch.setattr(agent, "call_llm", fake)

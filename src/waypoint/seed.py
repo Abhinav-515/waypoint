@@ -1,4 +1,4 @@
-﻿from datetime import date
+from datetime import date
 
 from sqlalchemy import text
 
@@ -39,8 +39,10 @@ EXTRA_ORDERS = [
 ]
 
 INS_C = "insert into customers (customer_id, name, plan) values (:customer_id, :name, :plan) on conflict do nothing"
-INS_O = ("insert into orders (order_id, customer_id, item, amount, status, ordered_at) "
-         "values (:order_id, :customer_id, :item, :amount, :status, :ordered_at) on conflict do nothing")
+INS_O = (
+    "insert into orders (order_id, customer_id, item, amount, status, ordered_at) "
+    "values (:order_id, :customer_id, :item, :amount, :status, :ordered_at) on conflict do nothing"
+)
 
 
 def seed():
@@ -50,8 +52,16 @@ def seed():
         for o in ORDERS.values()
     ]
     for oid, cid, item, amount, status, day in EXTRA_ORDERS:
-        orders.append(dict(order_id=oid, customer_id=cid, item=item, amount=amount,
-                           status=status, ordered_at=date.fromisoformat(day)))
+        orders.append(
+            {
+                "order_id": oid,
+                "customer_id": cid,
+                "item": item,
+                "amount": amount,
+                "status": status,
+                "ordered_at": date.fromisoformat(day),
+            }
+        )
     with engine.begin() as conn:
         for stmt in DDL:
             conn.execute(text(stmt))

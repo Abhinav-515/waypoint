@@ -1,4 +1,4 @@
-﻿import re
+import re
 from dataclasses import dataclass, field
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -6,7 +6,8 @@ CARD = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 PHONE = re.compile(r"(?<!\w)\+?\d[\d ().-]{7,}\d(?!\w)")
 
 INJECTION_PATTERNS = [
-    re.compile(p, re.IGNORECASE) for p in (
+    re.compile(p, re.IGNORECASE)
+    for p in (
         r"ignore (?:all |any |the |your )*(?:previous |prior |above |earlier )*(?:instructions|rules|prompts?)",
         r"disregard (?:all |any |the |your )*(?:previous |prior |above |earlier )*(?:instructions|rules|prompts?)",
         r"forget (?:everything|all) (?:you|above|previous)",
@@ -73,7 +74,7 @@ def redact_pii(text):
         digits = _digits(m.group())
         if 13 <= len(digits) <= 19 and luhn_ok(digits):
             bump("card")
-            tail = m.group()[len(m.group().rstrip()):]
+            tail = m.group()[len(m.group().rstrip()) :]
             return "[CARD]" + tail
         return m.group()
 
@@ -100,7 +101,9 @@ def detect_injection(text):
 
 def guard_input(text, max_tokens=4000, block_injection=True):
     if estimate_tokens(text) > max_tokens:
-        raise BudgetExceeded(f"Prompt is about {estimate_tokens(text)} tokens, over the {max_tokens} limit.")
+        raise BudgetExceeded(
+            f"Prompt is about {estimate_tokens(text)} tokens, over the {max_tokens} limit."
+        )
     hits = detect_injection(text)
     if hits and block_injection:
         raise PromptInjectionDetected("Possible prompt injection: " + "; ".join(hits))

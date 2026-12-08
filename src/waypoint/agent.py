@@ -1,13 +1,17 @@
+import logging
 import time
 
 from pydantic import BaseModel
 
+from waypoint import cache
 from waypoint.config import MODEL_FAST, MODEL_SMART
 from waypoint.gemini_fallback import mark_smart_exhausted, smart_available
 from waypoint.guardrails import GuardrailError, guard_input, guard_output
 from waypoint.llm import call_llm
 from waypoint.memory import search_docs
 from waypoint.sql_agent import answer_question
+
+logger = logging.getLogger(__name__)
 
 
 class Route(BaseModel):
@@ -61,13 +65,49 @@ def ask(question):
         question = guard_input(question).text
     except GuardrailError as exc:
         return {"route": "blocked", "ok": False, "answer": str(exc), "detail": []}
+
+    try:
+        cached = cache.lookup(question)
+        if cached is not None:
+            return {
+                "route": "docs",
+                "ok": True,
+                "answer": cached["answer"],
+                "detail": cached["sources"],
+                "cached": True,
+            }
+    except Exception:
+        logger.warning(
+            "Semantic cache lookup failed; continuing without cache", exc_info=True
+        )
+
     route = route_question(question)
+
     if route == "sql":
         r = answer_question(question)
         return {"route": "sql", "ok": r["ok"], "answer": r["rows"], "detail": r["sql"]}
+
     hits = search_docs(question, k=3)
+
     if not hits:
-        return {"route": "docs", "ok": False, "answer": "No documents are stored yet.", "detail": []}
+        return {
+            "route": "docs",
+            "ok": False,
+            "answer": "No documents are stored yet.",
+            "detail": [],
+        }
+
     context = "\n\n".join(content for _, content, _ in hits)
-    answer = guard_output(_call(DOCS_PROMPT.format(context=context, question=question))).text
-    return {"route": "docs", "ok": True, "answer": answer, "detail": sorted({s for s, _, _ in hits})}
+    answer = guard_output(
+        _call(DOCS_PROMPT.format(context=context, question=question))
+    ).text
+    sources = sorted({s for s, _, _ in hits})
+
+    try:
+        cache.store(question, answer, sources)
+    except Exception:
+        logger.warning(
+            "Semantic cache storage failed; returning the answer", exc_info=True
+        )
+
+    return {"route": "docs", "ok": True, "answer": answer, "detail": sources}

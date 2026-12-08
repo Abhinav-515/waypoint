@@ -1,4 +1,4 @@
-﻿import time
+import time
 
 SKIP_SECONDS = 3600
 _skip_until = 0.0

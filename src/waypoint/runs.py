@@ -1,4 +1,4 @@
-﻿from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text
 
 from waypoint.config import DATABASE_URL
 
@@ -31,6 +31,12 @@ def init_runs_table():
 
 def save_run(thread_id, request, order_id, status, result=None):
     init_runs_table()
-    params = dict(thread_id=thread_id, request=request, order_id=order_id, status=status, result=result)
+    params = {
+        "thread_id": thread_id,
+        "request": request,
+        "order_id": order_id,
+        "status": status,
+        "result": result,
+    }
     with engine.begin() as conn:
         conn.execute(text(UPSERT), params)

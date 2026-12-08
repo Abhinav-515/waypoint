@@ -1,11 +1,15 @@
-﻿import json
+import json
 from pathlib import Path
 
 import pytest
 
 
 def read(path):
-    return [json.loads(l) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    return [
+        json.loads(l)
+        for l in Path(path).read_text(encoding="utf-8").splitlines()
+        if l.strip()
+    ]
 
 
 def test_bench20_is_balanced_subset_of_test_set():
@@ -29,7 +33,9 @@ def test_lora_results_have_both_adapters():
     d = json.loads(Path("results/bench_lora.json").read_text(encoding="utf-8"))
     assert set(d) == {"intent_lora", "intent_lora_v2"}
     for r in d.values():
-        assert 0 <= r["acc_40"] <= 1 and 0 <= r["acc_20"] <= 1 and r["latency_ms_mean"] > 0
+        assert (
+            0 <= r["acc_40"] <= 1 and 0 <= r["acc_20"] <= 1 and r["latency_ms_mean"] > 0
+        )
 
 
 def test_report_exists_and_keeps_caveats():

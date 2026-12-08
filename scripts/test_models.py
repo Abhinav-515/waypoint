@@ -1,4 +1,5 @@
 import os
+
 from dotenv import load_dotenv
 from google import genai
 
@@ -19,5 +20,5 @@ for name in candidates:
             contents="Reply with the single word: ready",
         )
         print("OK     ", name, "->", reply.text.strip())
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print("FAILED ", name, "->", str(e)[:120])

@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 
 from sqlalchemy import text
 
@@ -27,9 +27,19 @@ def test_chunk_text_ignores_blank_input():
 
 def test_search_and_recall_rank_with_fake_embeddings(monkeypatch):
     tag = "test-" + str(uuid.uuid4())
-    lookup = {"alpha text": unit(0), "beta text": unit(1), "fact one": unit(2), "fact two": unit(3),
-              "query alpha": unit(0), "query fact": unit(2)}
-    monkeypatch.setattr(memory, "embed_texts", lambda texts, task="RETRIEVAL_DOCUMENT": [lookup[t] for t in texts])
+    lookup = {
+        "alpha text": unit(0),
+        "beta text": unit(1),
+        "fact one": unit(2),
+        "fact two": unit(3),
+        "query alpha": unit(0),
+        "query fact": unit(2),
+    }
+    monkeypatch.setattr(
+        memory,
+        "embed_texts",
+        lambda texts, task="RETRIEVAL_DOCUMENT": [lookup[t] for t in texts],
+    )
     try:
         memory.add_document(tag, "alpha text\n\nbeta text", size=5)
         top = memory.search_docs("query alpha", k=5)
@@ -42,4 +52,7 @@ def test_search_and_recall_rank_with_fake_embeddings(monkeypatch):
     finally:
         with engine.begin() as conn:
             conn.execute(text("delete from doc_chunks where source = :t"), {"t": tag})
-            conn.execute(text("delete from entity_memory where entity_id in (:a, :b)"), {"a": tag, "b": tag + "-other"})
+            conn.execute(
+                text("delete from entity_memory where entity_id in (:a, :b)"),
+                {"a": tag, "b": tag + "-other"},
+            )

@@ -10,14 +10,20 @@ from waypoint.runs import save_run
 
 
 def run(saver):
-    request = sys.argv[1] if len(sys.argv) > 1 else "My blender arrived cracked, I want a refund please."
+    request = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else "My blender arrived cracked, I want a refund please."
+    )
     order_id = sys.argv[2] if len(sys.argv) > 2 else "A1001"
 
     try:
         guarded = guard_input(request)
     except GuardrailError as exc:
         print("\nREQUEST BLOCKED:", exc)
-        save_run(str(uuid.uuid4()), redact_pii(request)[0], order_id, "blocked", str(exc))
+        save_run(
+            str(uuid.uuid4()), redact_pii(request)[0], order_id, "blocked", str(exc)
+        )
         return
     request = guarded.text
 

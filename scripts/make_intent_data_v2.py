@@ -1,12 +1,34 @@
-﻿import json
+import json
 import random
 from pathlib import Path
 
 random.seed(11)
-ITEMS = ["blender", "kettle", "laptop stand", "monitor", "headphones", "desk lamp", "backpack",
-         "webcam", "keyboard", "toaster", "phone case", "air fryer", "router", "speaker"]
-PROBLEMS = ["arrived broken", "stopped working after two days", "never arrived", "is the wrong size",
-            "was not what I ordered", "arrived damaged", "does not turn on", "has a cracked screen"]
+ITEMS = [
+    "blender",
+    "kettle",
+    "laptop stand",
+    "monitor",
+    "headphones",
+    "desk lamp",
+    "backpack",
+    "webcam",
+    "keyboard",
+    "toaster",
+    "phone case",
+    "air fryer",
+    "router",
+    "speaker",
+]
+PROBLEMS = [
+    "arrived broken",
+    "stopped working after two days",
+    "never arrived",
+    "is the wrong size",
+    "was not what I ordered",
+    "arrived damaged",
+    "does not turn on",
+    "has a cracked screen",
+]
 
 SUPPORT_HARD = [
     "Where can I read about refunds before I buy a {item}?",
@@ -35,19 +57,35 @@ REFUND_NEW = [
     "Please process a refund for order A{order}, the {item} {problem}.",
 ]
 
+
 def pool(templates):
     out = set()
     for t in templates:
         for item in ITEMS:
             for problem in PROBLEMS:
-                out.add(t.format(item=item, problem=problem, amount=random.randint(10, 300), order=random.randint(2000, 2999)))
+                out.add(
+                    t.format(
+                        item=item,
+                        problem=problem,
+                        amount=random.randint(10, 300),
+                        order=random.randint(2000, 2999),
+                    )
+                )
     return sorted(out)
 
+
 def read(path):
-    return [json.loads(l) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    return [
+        json.loads(l)
+        for l in Path(path).read_text(encoding="utf-8").splitlines()
+        if l.strip()
+    ]
+
 
 old = read("data/intent_train.jsonl")
-blocked = {r["request"] for r in read("data/intent_test.jsonl")} | {r["request"] for r in read("evals/classify_cases.jsonl")}
+blocked = {r["request"] for r in read("data/intent_test.jsonl")} | {
+    r["request"] for r in read("evals/classify_cases.jsonl")
+}
 have = {r["request"] for r in old}
 new = []
 for label, templates in (("support", SUPPORT_HARD), ("refund", REFUND_NEW)):
@@ -57,6 +95,15 @@ for label, templates in (("support", SUPPORT_HARD), ("refund", REFUND_NEW)):
 train = old + new
 random.shuffle(train)
 assert not ({r["request"] for r in train} & blocked), "overlap with test or golden"
-Path("data/intent_train_v2.jsonl").write_text("\n".join(json.dumps(r) for r in train) + "\n", encoding="utf-8")
+Path("data/intent_train_v2.jsonl").write_text(
+    "\n".join(json.dumps(r) for r in train) + "\n", encoding="utf-8"
+)
 from collections import Counter
-print("v2 train:", len(train), dict(Counter(r["expected"] for r in train)), "| added:", len(new))
+
+print(
+    "v2 train:",
+    len(train),
+    dict(Counter(r["expected"] for r in train)),
+    "| added:",
+    len(new),
+)

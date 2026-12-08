@@ -1,4 +1,4 @@
-﻿import json
+import json
 from pathlib import Path
 
 R = Path("results")
@@ -7,12 +7,18 @@ base = json.loads((R / "bench_base.json").read_text(encoding="utf-8"))
 opt = json.loads((R / "bench_optimized.json").read_text(encoding="utf-8"))
 assert base["complete"] and opt["complete"], "a prompt run is incomplete"
 
-IN_PRICE, OUT_PRICE = 0.30, 2.50  # USD per 1M tokens, gemini-3.5-flash-lite paid tier (ai.google.dev, Dec 2026)
+IN_PRICE, OUT_PRICE = (
+    0.30,
+    2.50,
+)  # USD per 1M tokens, gemini-3.5-flash-lite paid tier (ai.google.dev, Dec 2026)
 
 
 def cost_per_1000(d):
     n = d["n"]
-    return (d["input_tokens"] / n * 1000 * IN_PRICE + d["output_tokens"] / n * 1000 * OUT_PRICE) / 1e6
+    return (
+        d["input_tokens"] / n * 1000 * IN_PRICE
+        + d["output_tokens"] / n * 1000 * OUT_PRICE
+    ) / 1e6
 
 
 def pct(x):

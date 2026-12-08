@@ -1,4 +1,4 @@
-﻿import uuid
+import uuid
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -31,18 +31,24 @@ def test_save_run_upserts_single_row():
         save_run(tid, "req", "A1001", "awaiting_approval")
         save_run(tid, "req", "A1001", "completed", "done")
         with engine.connect() as conn:
-            rows = conn.execute(text("select status, result from workflow_runs where thread_id = :t"), {"t": tid}).fetchall()
+            rows = conn.execute(
+                text("select status, result from workflow_runs where thread_id = :t"),
+                {"t": tid},
+            ).fetchall()
         assert [tuple(r) for r in rows] == [("completed", "done")]
     finally:
         with engine.begin() as conn:
-            conn.execute(text("delete from workflow_runs where thread_id = :t"), {"t": tid})
+            conn.execute(
+                text("delete from workflow_runs where thread_id = :t"), {"t": tid}
+            )
 
 
 def test_checkpoint_tables_exist():
-    with postgres_checkpointer() as saver:
-        with saver.conn.cursor() as cur:
-            cur.execute("select tablename from pg_tables where schemaname = 'public'")
-            names = {r[0] if not isinstance(r, dict) else r["tablename"] for r in cur.fetchall()}
+    with postgres_checkpointer() as saver, saver.conn.cursor() as cur:
+        cur.execute("select tablename from pg_tables where schemaname = 'public'")
+        names = {
+            r[0] if not isinstance(r, dict) else r["tablename"] for r in cur.fetchall()
+        }
     assert {"checkpoints", "checkpoint_blobs", "checkpoint_writes"} <= names
 
 

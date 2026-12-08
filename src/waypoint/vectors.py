@@ -1,4 +1,4 @@
-﻿from sqlalchemy import text
+from sqlalchemy import text
 
 from waypoint.embeddings import EMBED_DIM
 from waypoint.runs import engine

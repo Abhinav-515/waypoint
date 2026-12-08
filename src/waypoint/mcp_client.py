@@ -12,20 +12,24 @@ PARAMS = StdioServerParameters(
 
 
 async def _call(name, arguments):
-    async with stdio_client(PARAMS) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            result = await session.call_tool(name, arguments)
+    async with (
+        stdio_client(PARAMS) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        result = await session.call_tool(name, arguments)
     if result.isError:
         raise RuntimeError(f"MCP tool '{name}' failed: {result.content}")
     return json.loads(result.content[0].text)
 
 
 async def _list():
-    async with stdio_client(PARAMS) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            tools = await session.list_tools()
+    async with (
+        stdio_client(PARAMS) as (read, write),
+        ClientSession(read, write) as session,
+    ):
+        await session.initialize()
+        tools = await session.list_tools()
     return [t.name for t in tools.tools]
 
 

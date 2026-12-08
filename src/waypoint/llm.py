@@ -36,7 +36,7 @@ def call_llm(prompt, model, schema=None, retries=3):
             )
         except Exception as exc:
             if "429" in str(exc) and attempt < retries - 1:
-                time.sleep(5 * (2 ** attempt))
+                time.sleep(5 * (2**attempt))
                 continue
             raise
         if schema is not None:

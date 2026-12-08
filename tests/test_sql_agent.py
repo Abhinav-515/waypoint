@@ -1,20 +1,26 @@
-﻿import pytest
+import pytest
 
 from waypoint import sql_agent
 
 
 def test_validate_accepts_select():
-    assert sql_agent.validate_sql("select name from customers;") == "select name from customers"
+    assert (
+        sql_agent.validate_sql("select name from customers;")
+        == "select name from customers"
+    )
 
 
-@pytest.mark.parametrize("bad", [
-    "delete from orders",
-    "update customers set name = 'x'",
-    "select 1; drop table orders",
-    "select * from customers -- hi",
-    "select * from workflow_runs",
-    "with x as (delete from orders returning *) select * from x",
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "delete from orders",
+        "update customers set name = 'x'",
+        "select 1; drop table orders",
+        "select * from customers -- hi",
+        "select * from workflow_runs",
+        "with x as (delete from orders returning *) select * from x",
+    ],
+)
 def test_validate_rejects_unsafe_sql(bad):
     with pytest.raises(ValueError):
         sql_agent.validate_sql(bad)
@@ -37,7 +43,11 @@ def test_correction_loop_recovers_from_sql_error(monkeypatch):
 
     def fake_generate(question, previous=None, error=None):
         seen.append((previous, error))
-        return "select nme from customers" if previous is None else "select count(*) from customers"
+        return (
+            "select nme from customers"
+            if previous is None
+            else "select count(*) from customers"
+        )
 
     monkeypatch.setattr(sql_agent, "generate_sql", fake_generate)
     r = sql_agent.answer_question("how many customers?")
@@ -49,7 +59,11 @@ def test_correction_loop_recovers_from_sql_error(monkeypatch):
 
 
 def test_correction_loop_gives_up_after_max_tries(monkeypatch):
-    monkeypatch.setattr(sql_agent, "generate_sql", lambda q, previous=None, error=None: "delete from orders")
+    monkeypatch.setattr(
+        sql_agent,
+        "generate_sql",
+        lambda q, previous=None, error=None: "delete from orders",
+    )
     r = sql_agent.answer_question("remove everything", max_tries=3)
     assert r["ok"] is False
     assert len(r["attempts"]) == 3
