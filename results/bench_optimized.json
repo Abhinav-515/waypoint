@@ -1,0 +1,13 @@
+{
+  "variant": "optimized",
+  "model": "gemini-3.5-flash-lite",
+  "n": 20,
+  "correct": 20,
+  "accuracy": 1.0,
+  "latency_ms_mean": 2961.5,
+  "latency_ms_median": 2307.6,
+  "input_tokens": 3199,
+  "output_tokens": 215,
+  "misses": [],
+  "complete": true
+}

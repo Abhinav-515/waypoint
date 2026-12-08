@@ -96,14 +96,30 @@ A small model is fine-tuned to classify messages as `refund` or `support`, on CP
   so it is not a fully blind result.
 - `tests/test_intent_data.py` checks labels, leakage and adapter files, with no model calls.
 
+## Benchmark: prompt optimization vs LoRA (Day 24)
+Full report: `results/BENCHMARK.md` (regenerate with `python scripts/make_report.py`).
+
+| Option | Accuracy (20-case subset) | Mean latency | Est. cost per 1,000 requests |
+|---|---|---|---|
+| Base prompt (gemini-3.5-flash-lite) | 95% | 1759 ms | $0.043 |
+| Optimized prompt (same model) | 100% | 2962 ms | $0.075 |
+| LoRA v1 (DistilBERT, CPU) | 75% | 64 ms | $0 in API fees |
+| LoRA v2 (DistilBERT, CPU) | 95% | 53 ms | $0 in API fees |
+
+- The Gemini runs use a fixed seeded 20-case subset (`data/intent_bench20.jsonl`) to fit the free-tier quota.
+  `scripts/bench_prompt.py` is resumable and retries 503 errors; `scripts/bench_lora.py` scores the adapters.
+- With 20 cases one miss is 5 points, so the prompt results are indicative only. LoRA v2 was tuned after seeing v1's misses.
+- Cost is an estimate from token counts at $0.30 / $2.50 per 1M input / output tokens (paid tier).
+- `tests/test_benchmark_results.py` checks the saved results offline.
+
 ## Project status
-Days 16-23 of the 15-day roadmap are complete (58 tests passing).
+Days 16-24 of the 15-day roadmap are complete (63 tests passing).
 
 | Sprint | Days | Topic | Status |
 |---|---|---|---|
 | 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
 | 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
-| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Days 22-23 done |
+| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Done |
 | 4 | 25-27 | Tracing, semantic caching, guardrails | Not started |
 | 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
 

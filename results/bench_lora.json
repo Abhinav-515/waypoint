@@ -1,0 +1,14 @@
+{
+  "intent_lora": {
+    "acc_40": 0.775,
+    "acc_20": 0.75,
+    "latency_ms_mean": 63.5,
+    "latency_ms_median": 59.4
+  },
+  "intent_lora_v2": {
+    "acc_40": 0.9,
+    "acc_20": 0.95,
+    "latency_ms_mean": 53.1,
+    "latency_ms_median": 51.9
+  }
+}
