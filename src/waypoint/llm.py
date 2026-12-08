@@ -4,6 +4,7 @@ from google import genai
 from google.genai import types
 
 from waypoint.config import GEMINI_API_KEY
+from waypoint.tracing import span
 
 _client = None
 
@@ -31,9 +32,15 @@ def call_llm(prompt, model, schema=None, retries=3):
 
     for attempt in range(retries):
         try:
-            response = _get_client().models.generate_content(
-                model=model, contents=prompt, config=config
-            )
+            with span(
+                "llm.gemini.generate_content",
+                model=model,
+                prompt_chars=len(prompt),
+                retry_attempt=attempt + 1,
+            ):
+                response = _get_client().models.generate_content(
+                    model=model, contents=prompt, config=config
+                )
         except Exception as exc:
             if "429" in str(exc) and attempt < retries - 1:
                 time.sleep(5 * (2**attempt))

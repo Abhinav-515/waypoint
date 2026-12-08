@@ -7,6 +7,7 @@ from waypoint.db import postgres_checkpointer
 from waypoint.graph import build_graph
 from waypoint.guardrails import GuardrailError, guard_input, redact_pii
 from waypoint.runs import save_run
+from waypoint.tracing import setup_tracing, span
 
 
 def run(saver):
@@ -57,7 +58,8 @@ def run(saver):
 
 
 def main():
-    with postgres_checkpointer() as saver:
+    setup_tracing()
+    with span("cli.main"), postgres_checkpointer() as saver:
         run(saver)
 
 

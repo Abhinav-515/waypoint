@@ -10,6 +10,7 @@ from waypoint.guardrails import GuardrailError, guard_input, guard_output
 from waypoint.llm import call_llm
 from waypoint.memory import search_docs
 from waypoint.sql_agent import answer_question
+from waypoint.tracing import span
 
 logger = logging.getLogger(__name__)
 
@@ -61,53 +62,66 @@ def route_question(question):
 
 
 def ask(question):
-    try:
-        question = guard_input(question).text
-    except GuardrailError as exc:
-        return {"route": "blocked", "ok": False, "answer": str(exc), "detail": []}
+    with span("agent.ask", agent_question_chars=len(question)):
+        try:
+            question = guard_input(question).text
+        except GuardrailError as exc:
+            return {"route": "blocked", "ok": False, "answer": str(exc), "detail": []}
 
-    try:
-        cached = cache.lookup(question)
-        if cached is not None:
+        with span("cache.lookup"):
+            try:
+                cached = cache.lookup(question)
+                if cached is not None:
+                    return {
+                        "route": "docs",
+                        "ok": True,
+                        "answer": cached["answer"],
+                        "detail": cached["sources"],
+                        "cached": True,
+                    }
+            except Exception:
+                logger.warning(
+                    "Semantic cache lookup failed; continuing without cache",
+                    exc_info=True,
+                )
+
+        with span("agent.route"):
+            route = route_question(question)
+
+        if route == "sql":
+            with span("sql.answer"):
+                r = answer_question(question)
+            return {
+                "route": "sql",
+                "ok": r["ok"],
+                "answer": r["rows"],
+                "detail": r["sql"],
+            }
+
+        with span("documents.search"):
+            hits = search_docs(question, k=3)
+
+        if not hits:
             return {
                 "route": "docs",
-                "ok": True,
-                "answer": cached["answer"],
-                "detail": cached["sources"],
-                "cached": True,
+                "ok": False,
+                "answer": "No documents are stored yet.",
+                "detail": [],
             }
-    except Exception:
-        logger.warning(
-            "Semantic cache lookup failed; continuing without cache", exc_info=True
-        )
 
-    route = route_question(question)
+        context = "\n\n".join(content for _, content, _ in hits)
+        answer = guard_output(
+            _call(DOCS_PROMPT.format(context=context, question=question))
+        ).text
+        sources = sorted({s for s, _, _ in hits})
 
-    if route == "sql":
-        r = answer_question(question)
-        return {"route": "sql", "ok": r["ok"], "answer": r["rows"], "detail": r["sql"]}
+        with span("cache.store"):
+            try:
+                cache.store(question, answer, sources)
+            except Exception:
+                logger.warning(
+                    "Semantic cache storage failed; returning the answer",
+                    exc_info=True,
+                )
 
-    hits = search_docs(question, k=3)
-
-    if not hits:
-        return {
-            "route": "docs",
-            "ok": False,
-            "answer": "No documents are stored yet.",
-            "detail": [],
-        }
-
-    context = "\n\n".join(content for _, content, _ in hits)
-    answer = guard_output(
-        _call(DOCS_PROMPT.format(context=context, question=question))
-    ).text
-    sources = sorted({s for s, _, _ in hits})
-
-    try:
-        cache.store(question, answer, sources)
-    except Exception:
-        logger.warning(
-            "Semantic cache storage failed; returning the answer", exc_info=True
-        )
-
-    return {"route": "docs", "ok": True, "answer": answer, "detail": sources}
+        return {"route": "docs", "ok": True, "answer": answer, "detail": sources}
