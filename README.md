@@ -70,14 +70,26 @@ The agent answers both document questions and database analytics, with four safe
 - `gemini_fallback.py` remembers for one hour (per process) that the smart model hit its daily quota,
   so later calls skip straight to the fast model instead of waiting through retries.
 
+## Multimodal PDF parsing (Day 22)
+`pdf_parser.py` turns a PDF into searchable knowledge.
+
+- Text and tables are extracted with `pdfplumber`. Tables become lines such as `North | 120,000`.
+- Charts are images, so each one is cropped and read by Gemini vision (fast model).
+  If vision fails, the parser notes that the chart could not be read and carries on.
+- `ingest_pdf(path, source)` stores the pieces in `doc_chunks`, so the existing router in `agent.py`
+  answers questions about the PDF with no other changes.
+- `samples/q3_sales_report.pdf` is a generated example with a table and a chart.
+- The router prompt now lists what the database holds, so report questions go to document search, not SQL.
+- `tests/test_pdf_parser.py` runs offline with a fake vision function.
+
 ## Project status
-Days 16-21 of the 15-day roadmap are complete (44 tests passing).
+Days 16-22 of the 15-day roadmap are complete (50 tests passing).
 
 | Sprint | Days | Topic | Status |
 |---|---|---|---|
 | 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
 | 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
-| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Not started |
+| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Day 22 done |
 | 4 | 25-27 | Tracing, semantic caching, guardrails | Not started |
 | 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
 

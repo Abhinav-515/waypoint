@@ -14,8 +14,10 @@ class Route(BaseModel):
 
 
 ROUTE_PROMPT = """Decide how to answer a question for a customer-support analytics assistant.
-- Reply "sql" if it asks for numbers, counts, totals, lists or rankings about customers or orders.
-- Reply "docs" if it asks about company policies, shipping, refunds, plans or how things work.
+The database contains only two tables: customers (id, name, plan) and orders (id, customer, item, amount, status, date).
+- Reply "sql" only if the question can be answered from those two tables (counts, totals, lists or rankings of customers or orders).
+- Reply "docs" if it mentions a report, document or policy, or asks about anything those tables do not hold
+  (regions, refund rates, shipping, plans, how things work, figures from a report).
 Question: {question}"""
 
 DOCS_PROMPT = """Answer the question using only the context below.
