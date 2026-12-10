@@ -1,8 +1,12 @@
+import os
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Security
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -40,6 +44,32 @@ class WorkflowRecord(WorkflowResponse):
     updated_at: datetime
 
 
+security = HTTPBearer(auto_error=False)
+
+
+def require_api_token(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Security(security)],
+) -> None:
+    expected_token = os.getenv("WAYPOINT_API_TOKEN")
+
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="API authentication is not configured.",
+        )
+
+    if (
+        credentials is None
+        or credentials.scheme.lower() != "bearer"
+        or not secrets.compare_digest(credentials.credentials, expected_token)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or missing API token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_tracing("waypoint-api")
@@ -62,7 +92,12 @@ def health():
     return {"status": "ok", "service": "waypoint"}
 
 
-@app.post("/v1/workflows", response_model=WorkflowResponse, status_code=201)
+@app.post(
+    "/v1/workflows",
+    response_model=WorkflowResponse,
+    status_code=201,
+    dependencies=[Depends(require_api_token)],
+)
 def create_workflow(payload: WorkflowRequest):
     thread_id = str(uuid.uuid4())
 
@@ -115,7 +150,11 @@ def create_workflow(payload: WorkflowRequest):
     return WorkflowResponse(thread_id=thread_id, status=status, result=result)
 
 
-@app.get("/v1/workflows/{thread_id}", response_model=WorkflowRecord)
+@app.get(
+    "/v1/workflows/{thread_id}",
+    response_model=WorkflowRecord,
+    dependencies=[Depends(require_api_token)],
+)
 def read_workflow(thread_id: str):
     record = get_run(thread_id)
     if record is None:
@@ -124,7 +163,11 @@ def read_workflow(thread_id: str):
     return WorkflowRecord(**record)
 
 
-@app.post("/v1/workflows/{thread_id}/approval", response_model=WorkflowResponse)
+@app.post(
+    "/v1/workflows/{thread_id}/approval",
+    response_model=WorkflowResponse,
+    dependencies=[Depends(require_api_token)],
+)
 def approve_workflow(thread_id: str, payload: ApprovalRequest):
     record = get_run(thread_id)
     if record is None:

@@ -76,13 +76,17 @@ Expected: all three are blocked. Even if one got through, the database role `way
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: 118 passed (latest local full-suite result). None of the tests call Gemini.
+Expected: 122 passed (latest local full-suite result). None of the tests call Gemini.
 
 ## Demo 4: Support and refund workflow API (Day 29)
 
-Start the API in a separate terminal:
+Start the API in a separate terminal. Generate a temporary local token first:
 
+    $env:WAYPOINT_API_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+    Write-Host $env:WAYPOINT_API_TOKEN
     python -m uvicorn waypoint.api:app --host 127.0.0.1 --port 8000
+
+Copy the generated token for use in the client terminal. Do not commit or share it.
 
 Check health:
 
@@ -90,21 +94,22 @@ Check health:
 
 Create a refund workflow:
 
+    $headers = @{ Authorization = "Bearer <paste-the-generated-token>" }
     $body = @{ request = "I want a refund"; order_id = "A1001" } | ConvertTo-Json
-    $run = Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -ContentType "application/json" -Body $body
+    $run = Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -Headers $headers -ContentType "application/json" -Body $body
     $run
 
 Inspect its status:
 
-    Invoke-RestMethod "http://127.0.0.1:8000/v1/workflows/$($run.thread_id)"
+    Invoke-RestMethod "http://127.0.0.1:8000/v1/workflows/$($run.thread_id)" -Headers $headers
 
 Approve the pending workflow:
 
     $approval = @{ approved = $true } | ConvertTo-Json
-    Invoke-RestMethod -Uri "http://127.0.0.1:8000/v1/workflows/$($run.thread_id)/approval" -Method Post -ContentType "application/json" -Body $approval
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/v1/workflows/$($run.thread_id)/approval" -Method Post -Headers $headers -ContentType "application/json" -Body $approval
 
 Expected: the workflow completes and reports a simulated refund. No real payment is transferred.
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
-Security note: the API currently has no authentication or authorization. Keep it on localhost or a trusted internal network; do not expose it publicly.
+Security note: workflow endpoints require a Bearer token. `/health` is public. This is shared-token authentication, not per-user authorization. Keep the token secret and use test data only.

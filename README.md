@@ -128,8 +128,10 @@ Full report: `results/BENCHMARK.md` (regenerate with `python scripts/make_report
 
 The FastAPI service exposes the existing LangGraph workflow through HTTP.
 
-Start the API (PostgreSQL must be running and `.env` must contain `DATABASE_URL`):
+Start the API (PostgreSQL must be running and `.env` must contain `DATABASE_URL`). Set `WAYPOINT_API_TOKEN` in the server environment before starting the API:
 
+    $env:WAYPOINT_API_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+    Write-Host $env:WAYPOINT_API_TOKEN
     python -m uvicorn waypoint.api:app --host 127.0.0.1 --port 8000
 
 - `GET /health` checks service availability.
@@ -142,9 +144,10 @@ Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 Example PowerShell request:
 
     $body = @{ request = "I want a refund"; order_id = "A1001" } | ConvertTo-Json
-    Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -ContentType "application/json" -Body $body
+    $headers = @{ Authorization = "Bearer <paste-the-generated-token>" }
+    Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -Headers $headers -ContentType "application/json" -Body $body
 
-Refund execution is simulated; no real payment is transferred. The API currently has no authentication or authorization and is intended for local or trusted internal use only. Do not expose it publicly.
+Refund execution is simulated; no real payment is transferred. Workflow endpoints require a Bearer token configured through `WAYPOINT_API_TOKEN`; `/health` remains public. This is shared-token authentication, not per-user authorization. Keep the token secret and use test data only.
 
 ## CI/CD (Day 29)
 
@@ -155,10 +158,10 @@ GitHub Actions workflow: `.github/workflows/ci.yml`.
 - Runs Ruff linting, formatting checks and the complete pytest suite.
 - Runs the 12-case Gemini classification evaluation when the `GEMINI_API_KEY` repository secret is configured; otherwise that evaluation is skipped.
 
-The hosted GitHub Actions workflow has not yet been executed and verified.
+The hosted GitHub Actions workflow has completed successfully.
 
 ## Project status
-Days 16-30 of the extended roadmap have been implemented and locally verified. Staging deployment and hosted GitHub Actions verification remain pending. The current local suite has 118 passing tests.
+Days 16-30 of the extended roadmap have been implemented and locally verified. Hosted GitHub Actions is green; staging deployment remains pending. The current local suite has 122 passing tests.
 
 | Sprint | Days | Topic | Status |
 |---|---|---|---|
@@ -166,11 +169,10 @@ Days 16-30 of the extended roadmap have been implemented and locally verified. S
 | 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
 | 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Done |
 | 4 | 25-27 | Guardrails, semantic caching, tracing | Done |
-| 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Local API verification and load tests complete; hosted CI and staging pending |
+| 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Local API verification and load tests complete; hosted CI green; staging pending |
 
 Known gaps:
-- The API has no authentication or authorization yet; keep it on localhost or trusted internal networks.
-- Docker image build and staging deployment have not been verified.
+- The API uses a shared Bearer token; it does not yet provide per-user authentication or role-based authorization.
 - The SQL self-correction loop is proven only by an offline test, because every live query succeeded first time.
-- GitHub Actions CI is configured but still needs a hosted run to verify the PostgreSQL service and full workflow.
+- Docker image build and staging deployment remain unverified.
 - The Gemini free tier allows 20 requests per day per model, so live demos can hit quota errors.

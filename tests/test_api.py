@@ -57,8 +57,12 @@ def client(monkeypatch):
     monkeypatch.setattr(api, "init_runs_table", lambda: None)
     monkeypatch.setattr(api, "postgres_checkpointer", fake_checkpointer)
     monkeypatch.setattr(api, "build_graph", lambda saver: FakeGraph())
+    monkeypatch.setenv("WAYPOINT_API_TOKEN", "test-api-token")
 
-    with TestClient(api.app) as test_client:
+    with TestClient(
+        api.app,
+        headers={"Authorization": "Bearer test-api-token"},
+    ) as test_client:
         yield test_client
 
 
@@ -298,3 +302,36 @@ def test_concurrent_support_workflows(client, monkeypatch):
     assert all(response.status_code == 201 for response in responses)
     assert all(response.json()["status"] == "completed" for response in responses)
     assert len({response.json()["thread_id"] for response in responses}) == 10
+
+
+def test_workflow_endpoint_rejects_missing_token(client):
+    response = client.get(
+        "/v1/workflows/unknown",
+        headers={"Authorization": ""},
+    )
+    assert response.status_code == 401
+
+
+def test_workflow_endpoint_rejects_invalid_token(client):
+    response = client.get(
+        "/v1/workflows/unknown",
+        headers={"Authorization": "Bearer wrong-token"},
+    )
+    assert response.status_code == 401
+
+
+def test_workflow_endpoint_fails_closed_without_configured_token(client, monkeypatch):
+    monkeypatch.delenv("WAYPOINT_API_TOKEN")
+    response = client.get(
+        "/v1/workflows/unknown",
+        headers={"Authorization": "Bearer test-api-token"},
+    )
+    assert response.status_code == 503
+
+
+def test_health_endpoint_is_public(client):
+    response = client.get(
+        "/health",
+        headers={"Authorization": ""},
+    )
+    assert response.status_code == 200
