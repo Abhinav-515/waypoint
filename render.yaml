@@ -1,0 +1,15 @@
+﻿services:
+  - type: web
+    name: waypoint-staging
+    runtime: docker
+    plan: free
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: READONLY_DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WAYPOINT_API_TOKEN
+        sync: false
