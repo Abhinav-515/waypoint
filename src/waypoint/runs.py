@@ -40,3 +40,17 @@ def save_run(thread_id, request, order_id, status, result=None):
     }
     with engine.begin() as conn:
         conn.execute(text(UPSERT), params)
+
+
+GET_RUN = """
+select thread_id, request, order_id, status, result, created_at, updated_at
+from workflow_runs
+where thread_id = :thread_id
+"""
+
+
+def get_run(thread_id):
+    init_runs_table()
+    with engine.connect() as conn:
+        row = conn.execute(text(GET_RUN), {"thread_id": thread_id}).mappings().first()
+    return dict(row) if row is not None else None

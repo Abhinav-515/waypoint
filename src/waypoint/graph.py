@@ -19,6 +19,7 @@ class State(TypedDict):
     attempts: int
     approved: bool
     result: str
+    blocked: bool
 
 
 class Intent(BaseModel):
@@ -43,7 +44,18 @@ def classify(state: State) -> dict:
 
 
 def route_intent(state: State) -> str:
-    return "refund" if state["intent"] == "refund" else "support"
+    if state["intent"] != "refund":
+        return "support"
+    return (
+        "refund_missing" if not str(state.get("order_id") or "").strip() else "refund"
+    )
+
+
+def block_missing_order(state: State) -> dict:
+    return {
+        "blocked": True,
+        "result": "Refund request requires a valid order ID. No order lookup or refund was started.",
+    }
 
 
 def fetch_order(state: State) -> dict:
@@ -132,6 +144,7 @@ def build_graph(checkpointer=None):
     builder = StateGraph(State)
     builder.add_node("classify", classify)
     builder.add_node("fetch_order", fetch_order)
+    builder.add_node("block_missing_order", block_missing_order)
     builder.add_node("draft_refund", draft_refund)
     builder.add_node("human_approval", human_approval)
     builder.add_node("issue_refund", issue_refund)
@@ -142,8 +155,13 @@ def build_graph(checkpointer=None):
     builder.add_conditional_edges(
         "classify",
         route_intent,
-        {"refund": "fetch_order", "support": "answer_support"},
+        {
+            "refund": "fetch_order",
+            "refund_missing": "block_missing_order",
+            "support": "answer_support",
+        },
     )
+    builder.add_edge("block_missing_order", END)
     builder.add_conditional_edges(
         "fetch_order",
         route_order,

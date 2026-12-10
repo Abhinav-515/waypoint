@@ -76,4 +76,35 @@ Expected: all three are blocked. Even if one got through, the database role `way
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: 44 passed. None of the tests call Gemini.
+Expected: 118 passed (latest local full-suite result). None of the tests call Gemini.
+
+## Demo 4: Support and refund workflow API (Day 29)
+
+Start the API in a separate terminal:
+
+    python -m uvicorn waypoint.api:app --host 127.0.0.1 --port 8000
+
+Check health:
+
+    Invoke-RestMethod http://127.0.0.1:8000/health
+
+Create a refund workflow:
+
+    $body = @{ request = "I want a refund"; order_id = "A1001" } | ConvertTo-Json
+    $run = Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -ContentType "application/json" -Body $body
+    $run
+
+Inspect its status:
+
+    Invoke-RestMethod "http://127.0.0.1:8000/v1/workflows/$($run.thread_id)"
+
+Approve the pending workflow:
+
+    $approval = @{ approved = $true } | ConvertTo-Json
+    Invoke-RestMethod -Uri "http://127.0.0.1:8000/v1/workflows/$($run.thread_id)/approval" -Method Post -ContentType "application/json" -Body $approval
+
+Expected: the workflow completes and reports a simulated refund. No real payment is transferred.
+
+Open `http://127.0.0.1:8000/docs` for interactive API documentation.
+
+Security note: the API currently has no authentication or authorization. Keep it on localhost or a trusted internal network; do not expose it publicly.

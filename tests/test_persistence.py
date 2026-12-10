@@ -6,7 +6,7 @@ from langgraph.types import Command, interrupt
 from sqlalchemy import text
 
 from waypoint.db import postgres_checkpointer
-from waypoint.runs import engine, save_run
+from waypoint.runs import engine, get_run, save_run
 
 
 class Mini(TypedDict):
@@ -62,3 +62,24 @@ def test_paused_workflow_survives_new_connection():
         assert graph.get_state(cfg).next == ("ask",)
         assert graph.invoke(Command(resume="yes"), cfg)["value"] == "yes"
         saver.delete_thread(tid)
+
+
+def test_get_run_returns_record_or_none():
+    tid = "test-" + str(uuid.uuid4())
+    try:
+        assert get_run(tid) is None
+        save_run(tid, "req", "A1001", "awaiting_approval", "pending")
+        record = get_run(tid)
+        assert record is not None
+        assert record["thread_id"] == tid
+        assert record["request"] == "req"
+        assert record["order_id"] == "A1001"
+        assert record["status"] == "awaiting_approval"
+        assert record["result"] == "pending"
+        assert record["created_at"] is not None
+        assert record["updated_at"] is not None
+    finally:
+        with engine.begin() as conn:
+            conn.execute(
+                text("delete from workflow_runs where thread_id = :t"), {"t": tid}
+            )

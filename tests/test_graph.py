@@ -1,3 +1,4 @@
+import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
@@ -145,3 +146,28 @@ def test_route_quality_rules():
         route_quality({"draft": "x", "reason": "", "attempts": 3, "amount": 10.0})
         == "done"
     )
+
+
+@pytest.mark.parametrize("order_id", ["", "   ", None])
+def test_refund_without_order_id_is_blocked_before_mcp(monkeypatch, order_id):
+    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake_llm("refund", []))
+    calls = []
+
+    def track_mcp(name, arguments):
+        calls.append((name, arguments))
+        raise AssertionError("MCP must not be called without an order ID")
+
+    monkeypatch.setattr(graph_module.mcp_client, "call_tool", track_mcp)
+    g = build_graph(InMemorySaver())
+    config = {"configurable": {"thread_id": "missing-order"}}
+
+    g.invoke(
+        {"request": "please refund my purchase", "order_id": order_id, "attempts": 0},
+        config,
+    )
+
+    snap = g.get_state(config)
+    assert snap.next == ()
+    assert snap.values["blocked"] is True
+    assert "requires a valid order ID" in snap.values["result"]
+    assert calls == []

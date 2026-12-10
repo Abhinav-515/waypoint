@@ -124,18 +124,53 @@ Full report: `results/BENCHMARK.md` (regenerate with `python scripts/make_report
 - `llm.py` and `graph.py` are unchanged, because a blocked request never reaches them.
 - `tests/test_guardrails.py` and `tests/test_guard_wiring.py` run offline.
 
+## Support and Refund Workflow API (Day 29)
+
+The FastAPI service exposes the existing LangGraph workflow through HTTP.
+
+Start the API (PostgreSQL must be running and `.env` must contain `DATABASE_URL`):
+
+    python -m uvicorn waypoint.api:app --host 127.0.0.1 --port 8000
+
+- `GET /health` checks service availability.
+- `POST /v1/workflows` starts a support or refund workflow.
+- `GET /v1/workflows/{thread_id}` retrieves workflow status and details.
+- `POST /v1/workflows/{thread_id}/approval` approves or rejects a pending refund.
+
+Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+
+Example PowerShell request:
+
+    $body = @{ request = "I want a refund"; order_id = "A1001" } | ConvertTo-Json
+    Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -ContentType "application/json" -Body $body
+
+Refund execution is simulated; no real payment is transferred. The API currently has no authentication or authorization and is intended for local or trusted internal use only. Do not expose it publicly.
+
+## CI/CD (Day 29)
+
+GitHub Actions workflow: `.github/workflows/ci.yml`.
+
+- Runs on pushes and pull requests targeting `master`.
+- Starts PostgreSQL with pgvector.
+- Runs Ruff linting, formatting checks and the complete pytest suite.
+- Runs the 12-case Gemini classification evaluation when the `GEMINI_API_KEY` repository secret is configured; otherwise that evaluation is skipped.
+
+The hosted GitHub Actions workflow has not yet been executed and verified.
+
 ## Project status
-Days 16-25 of the 15-day roadmap are complete (85 tests passing).
+Days 16-30 of the extended roadmap have been implemented and locally verified. Staging deployment and hosted GitHub Actions verification remain pending. The current local suite has 118 passing tests.
 
 | Sprint | Days | Topic | Status |
 |---|---|---|---|
 | 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
 | 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
 | 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Done |
-| 4 | 25-27 | Tracing, semantic caching, guardrails | Day 25 done |
-| 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Not started |
+| 4 | 25-27 | Guardrails, semantic caching, tracing | Done |
+| 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Local API verification and load tests complete; hosted CI and staging pending |
 
 Known gaps:
+- The API has no authentication or authorization yet; keep it on localhost or trusted internal networks.
+- Docker image build and staging deployment have not been verified.
 - The SQL self-correction loop is proven only by an offline test, because every live query succeeded first time.
-- The CI gate that runs the golden evaluation on pull requests (Day 29) is not set up yet.
+- GitHub Actions CI is configured but still needs a hosted run to verify the PostgreSQL service and full workflow.
 - The Gemini free tier allows 20 requests per day per model, so live demos can hit quota errors.
