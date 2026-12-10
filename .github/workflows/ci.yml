@@ -1,4 +1,4 @@
-﻿name: Waypoint CI
+name: Waypoint CI
 
 on:
   push:
@@ -30,6 +30,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/waypoint
+      READONLY_DATABASE_URL: postgresql+psycopg://waypoint_ro:readonly-ci-password@localhost:5432/waypoint
 
     steps:
       - name: Check out repository
@@ -50,6 +51,12 @@ jobs:
         run: |
           python -c "import psycopg; conn = psycopg.connect('postgresql://postgres:postgres@localhost:5432/waypoint'); conn.execute('CREATE EXTENSION IF NOT EXISTS vector'); conn.commit(); conn.close()"
 
+      - name: Seed analytics database
+        run: python -m waypoint.seed
+
+      - name: Configure read-only SQL role
+        run: |
+          python -c "import psycopg; c = psycopg.connect('postgresql://postgres:postgres@localhost:5432/waypoint'); c.execute(\"CREATE ROLE waypoint_ro LOGIN PASSWORD 'readonly-ci-password'\"); c.execute('GRANT CONNECT ON DATABASE waypoint TO waypoint_ro'); c.execute('GRANT USAGE ON SCHEMA public TO waypoint_ro'); c.execute('GRANT SELECT ON TABLE customers, orders TO waypoint_ro'); c.execute('ALTER ROLE waypoint_ro SET default_transaction_read_only = on'); c.execute(\"ALTER ROLE waypoint_ro SET statement_timeout = '5s'\"); c.commit(); c.close()"
       - name: Check lint
         run: python -m ruff check .
 
