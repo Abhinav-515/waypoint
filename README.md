@@ -191,3 +191,9 @@ Known gaps:
 - Read-only role verified: SELECT allowed, DELETE refused
 - Load test /health: 100 requests, 10 concurrent, 100% 200, p50 329 ms, p95 1387 ms
 - Load test POST /v1/workflows: 6 requests, 3 concurrent, 100% 201, p50 5420 ms, max 7570 ms
+
+### Known limitations
+
+- The /v1/workflows support path (graph.py, answer_support) answers from the model only and does not search ingested documents. Document Q&A is implemented in agent.py (search_docs) but is not wired into the API workflow. Example: asked about the HTTP status for an invalid request body, the staging API answered 400, while the ingested design doc says 422.
+- Staging doc_chunks holds 45 chunks from docs/TECHNICAL_DESIGN.md and docs/EDGE_CASE_TEST_PLAN.md for retrieval testing.
+- Follow-up: route support questions through search_docs, then re-run the golden-dataset eval before merging.
