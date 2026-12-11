@@ -171,3 +171,27 @@ def test_refund_without_order_id_is_blocked_before_mcp(monkeypatch, order_id):
     assert snap.values["blocked"] is True
     assert "requires a valid order ID" in snap.values["result"]
     assert calls == []
+
+
+def test_support_prompt_includes_retrieved_context(monkeypatch):
+    seen = {}
+    hit = ("doc.md", "Invalid body returns 422.", 0.7)
+    monkeypatch.setattr(graph_module, "search_docs", lambda q, k=3: [hit])
+
+    def fake(prompt, model, schema=None, retries=3):
+        seen["prompt"] = prompt
+        return "422"
+
+    monkeypatch.setattr(graph_module.llm, "call_llm", fake)
+    out = graph_module.answer_support({"request": "Status for invalid body?"})
+    assert out == {"draft": "422"}
+    assert "Invalid body returns 422." in seen["prompt"]
+
+
+def test_support_still_answers_when_retrieval_fails(monkeypatch):
+    def broken(q, k=3):
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(graph_module, "search_docs", broken)
+    monkeypatch.setattr(graph_module.llm, "call_llm", lambda prompt, model, **kw: "ok")
+    assert graph_module.answer_support({"request": "Hi"}) == {"draft": "ok"}
