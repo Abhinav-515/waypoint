@@ -176,3 +176,18 @@ Known gaps:
 - The SQL self-correction loop is proven only by an offline test, because every live query succeeded first time.
 - Docker image build and staging deployment remain unverified.
 - The Gemini free tier allows 20 requests per day per model, so live demos can hit quota errors.
+
+## Staging deployment
+
+- Service: https://waypoint-staging-ru1d.onrender.com (Render, Docker, free plan; sleeps when idle, first request can take 50+ s)
+- Blueprint: render.yaml, auto-deploy off, deploy manually from the Render dashboard
+- Database: Neon staging branch. Roles: waypoint_staging (app, read/write), waypoint_readonly (Text-to-SQL, SELECT only)
+- Environment variables (set in the Render dashboard, never committed): DATABASE_URL, READONLY_DATABASE_URL, GEMINI_API_KEY, WAYPOINT_API_TOKEN
+- Auth: Bearer token on /v1/* routes; requests without a token return 401
+
+### Staging verification (2026-12-11)
+
+- Smoke tests passed: health, auth (401), plain workflow, persistence read-back, refund approval pause and resume (A1001, simulated)
+- Read-only role verified: SELECT allowed, DELETE refused
+- Load test /health: 100 requests, 10 concurrent, 100% 200, p50 329 ms, p95 1387 ms
+- Load test POST /v1/workflows: 6 requests, 3 concurrent, 100% 201, p50 5420 ms, max 7570 ms
