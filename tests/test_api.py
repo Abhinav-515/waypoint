@@ -58,6 +58,7 @@ def client(monkeypatch):
     monkeypatch.setattr(api, "postgres_checkpointer", fake_checkpointer)
     monkeypatch.setattr(api, "build_graph", lambda saver: FakeGraph())
     monkeypatch.setenv("WAYPOINT_API_TOKEN", "test-api-token")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
 
     with TestClient(
         api.app,
@@ -403,3 +404,295 @@ def test_list_workflows_rejects_missing_token(client):
     )
 
     assert response.status_code == 401
+
+
+def test_dashboard_login_creates_session_cookie(client, monkeypatch):
+    from waypoint import dashboard_auth
+
+    monkeypatch.setattr(
+        dashboard_auth,
+        "create_session",
+        lambda: ("test-session-id", "test-csrf-token"),
+    )
+
+    response = client.post(
+        "/dashboard-auth/login",
+        json={"token": "test-api-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "authenticated": True,
+        "csrf_token": "test-csrf-token",
+    }
+    cookie = response.cookies.get(dashboard_auth.SESSION_COOKIE)
+    assert cookie == "test-session-id"
+    assert response.headers["set-cookie"].find("HttpOnly") >= 0
+
+
+def test_dashboard_login_rejects_invalid_token(client):
+    response = client.post(
+        "/dashboard-auth/login",
+        json={"token": "wrong-token"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_dashboard_me_requires_valid_session(client, monkeypatch):
+    from waypoint import dashboard_auth
+
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_session",
+        lambda session_id: session_id == "test-session-id",
+    )
+
+    response = client.get("/dashboard-auth/me")
+    assert response.status_code == 401
+
+    client.cookies.set(
+        dashboard_auth.SESSION_COOKIE,
+        "test-session-id",
+    )
+    response = client.get("/dashboard-auth/me")
+
+    assert response.status_code == 200
+    assert response.json() == {"authenticated": True}
+
+
+def test_dashboard_logout_requires_csrf_and_revokes_session(
+    client,
+    monkeypatch,
+):
+    from waypoint import dashboard_auth
+
+    revoked = []
+
+    monkeypatch.setattr(
+        dashboard_auth,
+        "create_session",
+        lambda: ("test-session-id", "test-csrf-token"),
+    )
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_session",
+        lambda session_id: session_id == "test-session-id",
+    )
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_csrf",
+        lambda session_id, csrf_token: (
+            session_id == "test-session-id" and csrf_token == "test-csrf-token"
+        ),
+    )
+    monkeypatch.setattr(
+        dashboard_auth,
+        "revoke_session",
+        lambda session_id: revoked.append(session_id),
+    )
+
+    login = client.post(
+        "/dashboard-auth/login",
+        json={"token": "test-api-token"},
+    )
+    assert login.status_code == 200
+
+    rejected = client.post("/dashboard-auth/logout")
+    assert rejected.status_code == 403
+    assert revoked == []
+
+    foreign_origin = client.post(
+        "/dashboard-auth/logout",
+        headers={
+            "X-CSRF-Token": "test-csrf-token",
+            "Origin": "https://attacker.example",
+        },
+    )
+    assert foreign_origin.status_code == 403
+    assert revoked == []
+
+    logout = client.post(
+        "/dashboard-auth/logout",
+        headers={
+            "X-CSRF-Token": "test-csrf-token",
+            "Origin": "http://testserver",
+        },
+    )
+
+    assert logout.status_code == 200
+    assert logout.json() == {"authenticated": False}
+    assert revoked == ["test-session-id"]
+
+
+def test_dashboard_workflows_requires_session(client):
+    response = client.get("/dashboard-api/workflows")
+    assert response.status_code == 401
+
+
+def test_dashboard_workflows_returns_records_and_filters(client, monkeypatch):
+    from waypoint import dashboard_api, dashboard_auth
+
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_session",
+        lambda session_id: session_id == "test-session-id",
+    )
+
+    captured = {}
+
+    def fake_list_runs(**kwargs):
+        captured.update(kwargs)
+        return {
+            "items": [
+                {
+                    "thread_id": "workflow-1",
+                    "request": "Help with an order",
+                    "order_id": "A1001",
+                    "status": "completed",
+                    "result": "Order information provided",
+                    "created_at": "2026-12-11T10:00:00+00:00",
+                    "updated_at": "2026-12-11T10:01:00+00:00",
+                }
+            ],
+            "total": 1,
+        }
+
+    monkeypatch.setattr(dashboard_api, "list_runs", fake_list_runs)
+    client.cookies.set(
+        dashboard_auth.SESSION_COOKIE,
+        "test-session-id",
+    )
+
+    response = client.get(
+        "/dashboard-api/workflows?limit=10&offset=20&status=completed"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["thread_id"] == "workflow-1"
+    assert captured == {
+        "limit": 10,
+        "offset": 20,
+        "status": "completed",
+    }
+
+
+def test_dashboard_create_workflow_requires_csrf_and_creates_workflow(
+    client,
+    monkeypatch,
+):
+    from waypoint import api, dashboard_auth
+
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_session",
+        lambda session_id: session_id == "test-session-id",
+    )
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_csrf",
+        lambda session_id, csrf_token: (
+            session_id == "test-session-id" and csrf_token == "test-csrf-token"
+        ),
+    )
+
+    captured = {}
+
+    def fake_create_workflow(payload):
+        captured["request"] = payload.request
+        captured["order_id"] = payload.order_id
+        return {
+            "thread_id": "workflow-created",
+            "status": "completed",
+            "result": "Test workflow completed",
+        }
+
+    monkeypatch.setattr(api, "create_workflow", fake_create_workflow)
+
+    client.cookies.set(
+        dashboard_auth.SESSION_COOKIE,
+        "test-session-id",
+    )
+
+    rejected = client.post(
+        "/dashboard-api/workflows",
+        json={"request": "Check order status", "order_id": "A1001"},
+    )
+    assert rejected.status_code == 403
+
+    response = client.post(
+        "/dashboard-api/workflows",
+        headers={
+            "X-CSRF-Token": "test-csrf-token",
+            "Origin": "http://testserver",
+        },
+        json={"request": "Check order status", "order_id": "A1001"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["thread_id"] == "workflow-created"
+    assert captured == {
+        "request": "Check order status",
+        "order_id": "A1001",
+    }
+
+
+def test_dashboard_approval_requires_csrf_and_forwards_decision(
+    client,
+    monkeypatch,
+):
+    from waypoint import api, dashboard_auth
+
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_session",
+        lambda session_id: session_id == "test-session-id",
+    )
+    monkeypatch.setattr(
+        dashboard_auth,
+        "validate_csrf",
+        lambda session_id, csrf_token: (
+            session_id == "test-session-id" and csrf_token == "test-csrf-token"
+        ),
+    )
+
+    captured = {}
+
+    def fake_approve_workflow(thread_id, payload):
+        captured["thread_id"] = thread_id
+        captured["approved"] = payload.approved
+        return {
+            "thread_id": thread_id,
+            "status": "completed" if payload.approved else "rejected",
+            "result": "Test approval processed",
+        }
+
+    monkeypatch.setattr(api, "approve_workflow", fake_approve_workflow)
+
+    client.cookies.set(
+        dashboard_auth.SESSION_COOKIE,
+        "test-session-id",
+    )
+
+    rejected = client.post(
+        "/dashboard-api/workflows/workflow-123/approval",
+        json={"approved": True},
+    )
+    assert rejected.status_code == 403
+
+    response = client.post(
+        "/dashboard-api/workflows/workflow-123/approval",
+        headers={
+            "X-CSRF-Token": "test-csrf-token",
+            "Origin": "http://testserver",
+        },
+        json={"approved": True},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
+    assert captured == {
+        "thread_id": "workflow-123",
+        "approved": True,
+    }

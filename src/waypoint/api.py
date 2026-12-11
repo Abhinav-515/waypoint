@@ -10,6 +10,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
+from waypoint.dashboard_api import router as dashboard_api_router
+from waypoint.dashboard_auth import router as dashboard_auth_router
 from waypoint.db import postgres_checkpointer
 from waypoint.graph import build_graph
 from waypoint.guardrails import (
@@ -92,6 +94,9 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+app.include_router(dashboard_auth_router)
+app.include_router(dashboard_api_router)
 
 
 @app.get("/health")
