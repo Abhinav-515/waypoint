@@ -59,7 +59,7 @@ def get_run(thread_id):
 LIST_RUNS = """
 select thread_id, request, order_id, status, result, created_at, updated_at
 from workflow_runs
-where (:status is null or status = :status)
+where (cast(:status as text) is null or status = cast(:status as text))
 order by created_at desc, thread_id desc
 limit :limit offset :offset
 """
@@ -67,7 +67,7 @@ limit :limit offset :offset
 COUNT_RUNS = """
 select count(*)
 from workflow_runs
-where (:status is null or status = :status)
+where (cast(:status as text) is null or status = cast(:status as text))
 """
 
 
