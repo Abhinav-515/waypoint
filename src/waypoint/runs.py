@@ -54,3 +54,29 @@ def get_run(thread_id):
     with engine.connect() as conn:
         row = conn.execute(text(GET_RUN), {"thread_id": thread_id}).mappings().first()
     return dict(row) if row is not None else None
+
+
+LIST_RUNS = """
+select thread_id, request, order_id, status, result, created_at, updated_at
+from workflow_runs
+where (:status is null or status = :status)
+order by created_at desc, thread_id desc
+limit :limit offset :offset
+"""
+
+COUNT_RUNS = """
+select count(*)
+from workflow_runs
+where (:status is null or status = :status)
+"""
+
+
+def list_runs(limit=50, offset=0, status=None):
+    init_runs_table()
+    params = {"status": status, "limit": limit, "offset": offset}
+
+    with engine.connect() as conn:
+        total = conn.execute(text(COUNT_RUNS), {"status": status}).scalar_one()
+        rows = conn.execute(text(LIST_RUNS), params).mappings().all()
+
+    return {"items": [dict(row) for row in rows], "total": total}

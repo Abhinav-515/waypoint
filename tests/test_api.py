@@ -335,3 +335,71 @@ def test_health_endpoint_is_public(client):
         headers={"Authorization": ""},
     )
     assert response.status_code == 200
+
+
+def test_list_workflows_returns_records(client, monkeypatch):
+    expected = {
+        "items": [
+            {
+                "thread_id": "workflow-1",
+                "request": "Help with an order",
+                "order_id": "A1001",
+                "status": "completed",
+                "result": "Support response",
+                "created_at": "2026-12-11T10:00:00Z",
+                "updated_at": "2026-12-11T10:00:00Z",
+            }
+        ],
+        "total": 1,
+    }
+
+    monkeypatch.setattr(api, "list_runs", lambda **kwargs: expected)
+
+    response = client.get("/v1/workflows")
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["thread_id"] == "workflow-1"
+
+
+def test_list_workflows_passes_pagination_and_status(client, monkeypatch):
+    captured = {}
+
+    def fake_list_runs(**kwargs):
+        captured.update(kwargs)
+        return {"items": [], "total": 0}
+
+    monkeypatch.setattr(api, "list_runs", fake_list_runs)
+
+    response = client.get("/v1/workflows?limit=10&offset=20&status=completed")
+
+    assert response.status_code == 200
+    assert captured == {
+        "limit": 10,
+        "offset": 20,
+        "status": "completed",
+    }
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "limit=0",
+        "limit=101",
+        "offset=-1",
+        "status=unknown",
+    ],
+)
+def test_list_workflows_rejects_invalid_query_parameters(client, query):
+    response = client.get(f"/v1/workflows?{query}")
+
+    assert response.status_code == 422
+
+
+def test_list_workflows_rejects_missing_token(client):
+    response = client.get(
+        "/v1/workflows",
+        headers={"Authorization": ""},
+    )
+
+    assert response.status_code == 401

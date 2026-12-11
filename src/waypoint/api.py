@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Security
+from fastapi import Depends, FastAPI, HTTPException, Query, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from langgraph.types import Command
 from pydantic import BaseModel, Field
@@ -18,7 +18,7 @@ from waypoint.guardrails import (
     PromptInjectionDetected,
     guard_input,
 )
-from waypoint.runs import get_run, init_runs_table, save_run
+from waypoint.runs import get_run, init_runs_table, list_runs, save_run
 from waypoint.tracing import setup_tracing
 
 
@@ -42,6 +42,13 @@ class WorkflowRecord(WorkflowResponse):
     order_id: str | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class WorkflowListResponse(BaseModel):
+    items: list[WorkflowRecord]
+    total: int
+    limit: int
+    offset: int
 
 
 security = HTTPBearer(auto_error=False)
@@ -148,6 +155,29 @@ def create_workflow(payload: WorkflowRequest):
         )
 
     return WorkflowResponse(thread_id=thread_id, status=status, result=result)
+
+
+@app.get(
+    "/v1/workflows",
+    response_model=WorkflowListResponse,
+    dependencies=[Depends(require_api_token)],
+)
+def read_workflows(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    status: str | None = Query(
+        default=None,
+        pattern="^(awaiting_approval|completed|rejected|blocked)$",
+    ),
+):
+    result = list_runs(limit=limit, offset=offset, status=status)
+
+    return WorkflowListResponse(
+        items=result["items"],
+        total=result["total"],
+        limit=limit,
+        offset=offset,
+    )
 
 
 @app.get(
