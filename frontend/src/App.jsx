@@ -764,7 +764,7 @@ function App() {
                         {filteredHistory.map((item) => (
                           <tr key={item.id} className="border-b border-slate-50 last:border-0">
                             <td className="py-4">
-                              <p className="font-semibold text-slate-800">{item.id}</p>
+                              <button type="button" onClick={() => handleSelectWorkflow(item.id)} className="text-left font-semibold text-blue-600 hover:text-blue-800 hover:underline">{item.id}</button>
                               <p className="mt-1 max-w-md text-xs text-slate-500">{item.request}</p>
                             </td>
                             <td className="py-4 text-slate-600">{item.orderId || '?'}</td>
