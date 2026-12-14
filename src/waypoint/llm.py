@@ -46,7 +46,7 @@ def call_llm(prompt, model, schema=None, retries=3):
                 )
         except Exception as exc:
             if (
-                any(code in str(exc) for code in ("429", "503"))
+                any(code in str(exc) for code in ("429", "503", "504"))
                 and attempt < retries - 1
             ):
                 time.sleep(5 * (2**attempt))
