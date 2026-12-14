@@ -1,199 +1,506 @@
-# Waypoint
+# Waypoint â€” AI-Powered Customer Support & Refund Workflow Platform
 
-A stateful assistant that answers document and analytics questions safely,
-with human approval for risky actions.
+Waypoint is a stateful AI-powered customer support platform built with **LangGraph, FastAPI, React, PostgreSQL, and Gemini**.
 
-## Setup
-    python -m pip install -e .
-    Add GEMINI_API_KEY to a .env file
+It handles customer support and refund requests through structured workflows, retrieves trusted order information, applies safety guardrails, and pauses sensitive actions for human approval.
 
-## Run (interactive approval demo)
-    python -m waypoint.cli
-    python -m waypoint.cli "I want a refund" A1001
+## Live Demo
 
-## MCP server
-    python -m waypoint.mcp_server
+**Production-style staging dashboard:**
+https://waypoint-staging-ru1d.onrender.com
 
-## Test
-    python -m pytest -v
+- Hosting: Render (Docker, free instance)
+- Database: PostgreSQL (Neon)
+- Deployment: Manual deployment from the `master` branch
+- Availability: The free Render instance may sleep after inactivity, so the first request can take longer.
 
-## Demo
-See `DEMO.md` for the Sprint 2 demo script (restart persistence, document and SQL questions, blocked unsafe SQL).
+> **Demo limitation:** Refund execution is simulated. The application demonstrates workflow orchestration and approval, not an actual payment-provider refund.
 
-## Stateful workflow, approval and MCP (Days 16-18)
-A refund request flows through a LangGraph state machine:
-classify intent, fetch the order, draft a refund, wait for human approval,
-then issue the refund or reject it safely.
+## Key Features
 
-- Day 16: conditional routing and retries in `graph.py`, with Gemini calls in `llm.py`.
-- Day 17: `human_approval` pauses the graph with an interrupt. A reviewer approves or rejects, and the graph resumes.
-- Day 18: `mcp_server.py` and `mcp_client.py` expose order data as an MCP tool, so the graph fetches trusted data through MCP.
-- Sprint 1: a golden evaluation set checks intent classification.
-- `tests/test_graph.py` and `tests/test_mcp.py` cover these days.
+### 1. Stateful AI Workflows
+- LangGraph-based workflow orchestration.
+- Intent classification and structured workflow routing.
+- Trusted order lookup.
+- Document-retrieval context for customer-support answers.
+- Refund request drafting and validation.
+- Persistent workflow state using PostgreSQL checkpointers.
+- Workflow resume after human approval or rejection.
 
-## Persistence (Day 19)
-Workflow state is stored in PostgreSQL instead of memory.
+### 2. Human-in-the-Loop Approval
+- Refund requests pause before sensitive execution.
+- Review order details, amount, and proposed action.
+- Approve or reject pending workflows.
+- Resume execution from the saved workflow state.
 
-    Add DATABASE_URL to .env (postgresql+psycopg://user:password@localhost:5432/waypoint)
+### 3. Administrative Dashboard
+- React-based dashboard.
+- Authenticated administrator access.
+- Workflow creation and monitoring.
+- Pending approval management.
+- Workflow history and status tracking.
+- Backend APIs served by FastAPI.
 
-- `db.py` opens a LangGraph PostgreSQL checkpointer and creates its tables.
-  A paused approval survives a process restart and can be resumed later.
-- `runs.py` keeps a readable `workflow_runs` table: one row per request,
-  with status (awaiting_approval, completed, rejected) and result.
-- `tests/test_persistence.py` covers both, without calling the LLM.
+### 4. Retrieval and Analytics
+- PostgreSQL with pgvector.
+- Gemini-based embeddings.
+- Vector similarity search.
+- Document parsing and ingestion utilities.
+- Safe SQL analytics using a restricted database connection.
 
-## Relational data and vector memory (Day 20)
-Run `python -m waypoint.seed` once to create and fill the `customers` and `orders` tables.
+### 5. Security and Reliability
+- Input guardrails and PII redaction.
+- Prompt-injection screening.
+- SQL query validation.
+- Read-only database access for analytics.
+- Query limits and execution safeguards.
+- CSRF protection for dashboard operations.
+- PostgreSQL-backed administrator sessions.
+- Request tracing and structured workflow persistence.
 
-- `seed.py` creates `customers` and `orders` (with a foreign key) and adds extra rows for analytics.
-  It reuses `data.py` and is safe to re-run.
-- `embeddings.py` creates 768-dimension Gemini embeddings.
-- `vectors.py` creates the pgvector tables `doc_chunks` (document search) and
-  `entity_memory` (facts about customers and orders), with HNSW cosine indexes.
-- `memory.py` provides `add_document`, `search_docs`, `remember` and `recall`.
-- `tests/test_memory.py` checks chunking and ranking with fake embeddings, so it makes no API calls.
+### 6. MCP Integration
+- MCP server and client modules.
+- Tool-based access to trusted application data.
+- Integration with the LangGraph workflow.
 
-## Safe Text-to-SQL and routing (Day 21)
-The agent answers both document questions and database analytics, with four safety layers on the SQL path.
+## Architecture
 
-    READONLY_DATABASE_URL is written to .env by the read-only role step (never commit it)
+```text
+                 React Dashboard
+                       |
+                       v
+                  FastAPI API
+                       |
+          +------------+------------+
+          |                         |
+          v                         v
+    Dashboard Auth             Workflow API
+          |                         |
+          v                         v
+     PostgreSQL                LangGraph
+                                    |
+                 +------------------+------------------+
+                 |                  |                  |
+                 v                  v                  v
+             Gemini             Order Lookup       Guardrails
+                 |                  |                  |
+                 +------------------+------------------+
+                                    |
+                                    v
+                             Human Approval
+                                    |
+                                    v
+                             Workflow Resume
+                                    |
+                                    v
+                                PostgreSQL
+```
 
-- `sql_agent.py` injects the live schema into the prompt, then checks every query:
-  a validator (one SELECT only, no comments or write keywords, allowed tables only),
-  an `EXPLAIN` dry-run, and execution through a read-only role capped at 100 rows.
-  If a query fails, the exact error is sent back to Gemini for up to 3 attempts.
-- The PostgreSQL role `waypoint_ro` can only SELECT from `customers` and `orders`,
-  runs read-only sessions and has a 5 second statement timeout.
-- `agent.py` routes each question to document search (pgvector) or SQL analytics.
-- Gemini calls retry on 503 and fall back to the fast model on 503 or 429 quota errors.
-- `tests/test_sql_agent.py` and `tests/test_agent.py` run offline, with no API calls.
-- `gemini_fallback.py` remembers for one hour (per process) that the smart model hit its daily quota,
-  so later calls skip straight to the fast model instead of waiting through retries.
+## Technology Stack
 
-## Multimodal PDF parsing (Day 22)
-`pdf_parser.py` turns a PDF into searchable knowledge.
+| Category | Technology |
+|---|---|
+| Language | Python 3.12 |
+| Frontend | React 19 |
+| Frontend tooling | Vite 8 |
+| Styling | Tailwind CSS 4 |
+| Backend | FastAPI, Uvicorn |
+| Workflow orchestration | LangGraph |
+| LLM | Google Gemini |
+| Tool integration | MCP |
+| Database | PostgreSQL |
+| Vector database | pgvector |
+| Embeddings | Gemini embeddings |
+| Document processing | pdfplumber |
+| ML experiments | PyTorch, Transformers, DistilBERT, LoRA |
+| Data science | scikit-learn |
+| Testing | Pytest |
+| Code quality | Ruff, ESLint |
+| Observability | OpenTelemetry |
+| Deployment | Docker, Render |
+| CI | GitHub Actions |
 
-- Text and tables are extracted with `pdfplumber`. Tables become lines such as `North | 120,000`.
-- Charts are images, so each one is cropped and read by Gemini vision (fast model).
-  If vision fails, the parser notes that the chart could not be read and carries on.
-- `ingest_pdf(path, source)` stores the pieces in `doc_chunks`, so the existing router in `agent.py`
-  answers questions about the PDF with no other changes.
-- `samples/q3_sales_report.pdf` is a generated example with a table and a chart.
-- The router prompt now lists what the database holds, so report questions go to document search, not SQL.
-- `tests/test_pdf_parser.py` runs offline with a fake vision function.
+## Project Structure
 
-## LoRA fine-tuning (Day 23)
-A small model is fine-tuned to classify messages as `refund` or `support`, on CPU only.
+```text
+waypoint/
+â”œâ”€â”€ src/
+â”‚   â””â”€â”€ waypoint/
+â”‚       â”œâ”€â”€ __init__.py
+â”‚       â”œâ”€â”€ agent.py
+â”‚       â”œâ”€â”€ api.py
+â”‚       â”œâ”€â”€ cache.py
+â”‚       â”œâ”€â”€ cli.py
+â”‚       â”œâ”€â”€ config.py
+â”‚       â”œâ”€â”€ dashboard_api.py
+â”‚       â”œâ”€â”€ dashboard_auth.py
+â”‚       â”œâ”€â”€ data.py
+â”‚       â”œâ”€â”€ db.py
+â”‚       â”œâ”€â”€ embeddings.py
+â”‚       â”œâ”€â”€ gemini_fallback.py
+â”‚       â”œâ”€â”€ graph.py
+â”‚       â”œâ”€â”€ guardrails.py
+â”‚       â”œâ”€â”€ llm.py
+â”‚       â”œâ”€â”€ mcp_client.py
+â”‚       â”œâ”€â”€ mcp_server.py
+â”‚       â”œâ”€â”€ memory.py
+â”‚       â”œâ”€â”€ pdf_parser.py
+â”‚       â”œâ”€â”€ runs.py
+â”‚       â”œâ”€â”€ seed.py
+â”‚       â”œâ”€â”€ sessions.py
+â”‚       â”œâ”€â”€ sql_agent.py
+â”‚       â”œâ”€â”€ tracing.py
+â”‚       â””â”€â”€ vectors.py
+â”œâ”€â”€ frontend/
+â”‚   â””â”€â”€ src/
+â”‚       â””â”€â”€ App.jsx
+â”œâ”€â”€ tests/
+â”œâ”€â”€ scripts/
+â”œâ”€â”€ docs/
+â”œâ”€â”€ data/
+â”œâ”€â”€ results/
+â”œâ”€â”€ Dockerfile
+â”œâ”€â”€ render.yaml
+â”œâ”€â”€ pyproject.toml
+â””â”€â”€ README.md
+```
 
-    pip install -e ".[ml]"      (for CPU-only PyTorch use: pip install torch --index-url https://download.pytorch.org/whl/cpu)
-    python scripts/train_intent_lora.py data/intent_train_v2.jsonl models/intent_lora_v2
+## Local Setup
 
-- `data/` holds generated training sets (v1: 400 rows, v2: 600 rows with refund-word hard negatives)
-  and `intent_test.jsonl`, 40 held-out hard cases that never appear in training or the golden set.
-- `scripts/train_intent_lora.py` trains a LoRA adapter on DistilBERT (about 1% of parameters, about 2.5 minutes on a 2-core CPU).
-- `models/` holds the two small adapters (about 3 MB each). The base model downloads from Hugging Face.
-- Results on the 40 hard cases: v1 77.5% (31/40), v2 90.0% (36/40). v2 was built after seeing v1's mistakes,
-  so it is not a fully blind result.
-- `tests/test_intent_data.py` checks labels, leakage and adapter files, with no model calls.
+### Prerequisites
 
-## Benchmark: prompt optimization vs LoRA (Day 24)
-Full report: `results/BENCHMARK.md` (regenerate with `python scripts/make_report.py`).
+- Python 3.12
+- Node.js 22 or compatible
+- PostgreSQL with pgvector
+- Google Gemini API key
 
-| Option | Accuracy (20-case subset) | Mean latency | Est. cost per 1,000 requests |
-|---|---|---|---|
-| Base prompt (gemini-3.5-flash-lite) | 95% | 1759 ms | $0.043 |
-| Optimized prompt (same model) | 100% | 2962 ms | $0.075 |
-| LoRA v1 (DistilBERT, CPU) | 75% | 64 ms | $0 in API fees |
-| LoRA v2 (DistilBERT, CPU) | 95% | 53 ms | $0 in API fees |
+### 1. Clone the repository
 
-- The Gemini runs use a fixed seeded 20-case subset (`data/intent_bench20.jsonl`) to fit the free-tier quota.
-  `scripts/bench_prompt.py` is resumable and retries 503 errors; `scripts/bench_lora.py` scores the adapters.
-- With 20 cases one miss is 5 points, so the prompt results are indicative only. LoRA v2 was tuned after seeing v1's misses.
-- Cost is an estimate from token counts at $0.30 / $2.50 per 1M input / output tokens (paid tier).
-- `tests/test_benchmark_results.py` checks the saved results offline.
+```bash
+git clone https://github.com/Abhinav-515/waypoint.git
+cd waypoint
+```
 
-## Guardrails (Day 25)
-`guardrails.py` screens text at the two places users can type: `cli.py` and `agent.ask`.
+### 2. Create and activate a virtual environment
 
-- PII redaction: emails, card numbers (Luhn-checked, so ordinary long numbers are not flagged) and phone numbers
-  are masked before text reaches Gemini or the database. Model answers from documents are redacted too.
-- Prompt-injection screening: phrases such as "ignore all previous instructions" are refused before any model call.
-  The CLI records the request as `blocked` in `workflow_runs`; `ask` returns route `blocked`.
-  This is a first line of defence, not a complete one. The graph still treats the request as data between markers.
-- Token budget: prompts over an estimated 4000 tokens (about 4 characters per token) are rejected.
-- `llm.py` and `graph.py` are unchanged, because a blocked request never reaches them.
-- `tests/test_guardrails.py` and `tests/test_guard_wiring.py` run offline.
+Windows PowerShell:
 
-## Support and Refund Workflow API (Day 29)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
 
-The FastAPI service exposes the existing LangGraph workflow through HTTP.
+macOS / Linux:
 
-Start the API (PostgreSQL must be running and `.env` must contain `DATABASE_URL`). Set `WAYPOINT_API_TOKEN` in the server environment before starting the API:
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
 
-    $env:WAYPOINT_API_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
-    Write-Host $env:WAYPOINT_API_TOKEN
-    python -m uvicorn waypoint.api:app --host 127.0.0.1 --port 8000
+### 3. Install the backend
 
-- `GET /health` checks service availability.
-- `POST /v1/workflows` starts a support or refund workflow.
-- `GET /v1/workflows/{thread_id}` retrieves workflow status and details.
-- `POST /v1/workflows/{thread_id}/approval` approves or rejects a pending refund.
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
 
-Interactive API documentation is available at `http://127.0.0.1:8000/docs`.
+### 4. Configure environment variables
 
-Example PowerShell request:
+Create a `.env` file in the project root.
 
-    $body = @{ request = "I want a refund"; order_id = "A1001" } | ConvertTo-Json
-    $headers = @{ Authorization = "Bearer <paste-the-generated-token>" }
-    Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/workflows -Method Post -Headers $headers -ContentType "application/json" -Body $body
+Configure the required Gemini and PostgreSQL settings:
 
-Refund execution is simulated; no real payment is transferred. Workflow endpoints require a Bearer token configured through `WAYPOINT_API_TOKEN`; `/health` remains public. This is shared-token authentication, not per-user authorization. Keep the token secret and use test data only.
+```text
+GEMINI_API_KEY=your_gemini_api_key
+DATABASE_URL=your_postgresql_connection_url
+READONLY_DATABASE_URL=your_readonly_postgresql_connection_url
+WAYPOINT_API_TOKEN=your_api_token
+```
 
-## CI/CD (Day 29)
+Use your own credentials and database connection strings.
 
-GitHub Actions workflow: `.github/workflows/ci.yml`.
+Never commit `.env` files or secrets.
 
-- Runs on pushes and pull requests targeting `master`.
-- Starts PostgreSQL with pgvector.
-- Runs Ruff linting, formatting checks and the complete pytest suite.
-- Runs the 12-case Gemini classification evaluation when the `GEMINI_API_KEY` repository secret is configured; otherwise that evaluation is skipped.
+`DATABASE_URL` is used by the application database and workflow persistence.
 
-The hosted GitHub Actions workflow has completed successfully.
+`READONLY_DATABASE_URL` should point to a database connection configured with read-only permissions for analytics queries.
 
-## Project status
-Days 16-30 of the extended roadmap have been implemented and locally verified. Hosted GitHub Actions is green; staging deployment remains pending. The current local suite has 122 passing tests.
+`WAYPOINT_API_TOKEN` is used for API Bearer authentication and dashboard login.
 
-| Sprint | Days | Topic | Status |
-|---|---|---|---|
-| 1 | 16-18 | Stateful workflows, human approval, MCP | Done |
-| 2 | 19-21 | PostgreSQL persistence, pgvector memory, safe Text-to-SQL | Done |
-| 3 | 22-24 | Multimodal PDF parser, prompt optimization vs LoRA benchmark | Done |
-| 4 | 25-27 | Guardrails, semantic caching, tracing | Done |
-| 5 | 28-30 | Design doc, CI/CD, staging deployment, final demo | Local API verification and load tests complete; hosted CI green; staging pending |
+### 5. Initialize demo data
 
-Known gaps:
-- The API uses a shared Bearer token; it does not yet provide per-user authentication or role-based authorization.
-- The SQL self-correction loop is proven only by an offline test, because every live query succeeded first time.
-- Docker image build and staging deployment remain unverified.
-- The Gemini free tier allows 20 requests per day per model, so live demos can hit quota errors.
+After configuring PostgreSQL and the environment:
 
-## Staging deployment
+```bash
+python -m waypoint.seed
+```
 
-- Service: https://waypoint-staging-ru1d.onrender.com (Render, Docker, free plan; sleeps when idle, first request can take 50+ s)
-- Blueprint: render.yaml, auto-deploy off, deploy manually from the Render dashboard
-- Database: Neon staging branch. Roles: waypoint_staging (app, read/write), waypoint_readonly (Text-to-SQL, SELECT only)
-- Environment variables (set in the Render dashboard, never committed): DATABASE_URL, READONLY_DATABASE_URL, GEMINI_API_KEY, WAYPOINT_API_TOKEN
-- Auth: Bearer token on /v1/* routes; requests without a token return 401
+This initializes the sample customer and order data used by the demonstration workflows.
 
-### Staging verification (2026-12-11)
+### 6. Install frontend dependencies
 
-- Smoke tests passed: health, auth (401), plain workflow, persistence read-back, refund approval pause and resume (A1001, simulated)
-- Read-only role verified: SELECT allowed, DELETE refused
-- Load test /health: 100 requests, 10 concurrent, 100% 200, p50 329 ms, p95 1387 ms
-- Load test POST /v1/workflows: 6 requests, 3 concurrent, 100% 201, p50 5420 ms, max 7570 ms
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
 
-### Known limitations
+### 7. Start the backend
 
-- The /v1/workflows support path (graph.py, answer_support) answers from the model only and does not search ingested documents. Document Q&A is implemented in agent.py (search_docs) but is not wired into the API workflow. Example: asked about the HTTP status for an invalid request body, the staging API answered 400, while the ingested design doc says 422.
-- Staging doc_chunks holds 45 chunks from docs/TECHNICAL_DESIGN.md and docs/EDGE_CASE_TEST_PLAN.md for retrieval testing.
-- Follow-up: route support questions through search_docs, then re-run the golden-dataset eval before merging.
+```bash
+python -m uvicorn waypoint.api:app --host 127.0.0.1 --port 8000
+```
+
+### 8. Start the frontend development server
+
+Open another terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+The Vite development server proxies dashboard authentication and dashboard API requests to the FastAPI backend.
+
+Open:
+
+- Dashboard: http://localhost:5173
+- Backend health: http://127.0.0.1:8000/health
+- API documentation: http://127.0.0.1:8000/docs
+
+For a production-style local deployment, build the frontend and run the FastAPI application. FastAPI serves the built frontend from the same origin.
+
+## CLI and MCP
+
+### Run the command-line workflow
+
+Start an interactive refund workflow:
+
+```bash
+python -m waypoint.cli
+```
+
+Or supply a request and order ID:
+
+```bash
+python -m waypoint.cli "My blender arrived cracked, I want a refund please." A1001
+```
+
+The CLI:
+- Validates and guards the request.
+- Starts the LangGraph workflow.
+- Retrieves the relevant order information.
+- Pauses for approval when required.
+- Accepts an interactive approval decision.
+- Saves workflow status and output to PostgreSQL.
+
+### Start the MCP server
+
+```bash
+python -m waypoint.mcp_server
+```
+
+The MCP server exposes application tools for compatible MCP clients.
+
+## API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Service health check |
+| POST | `/v1/workflows` | Create a workflow |
+| GET | `/v1/workflows` | List workflows with optional status filtering |
+| GET | `/v1/workflows/{thread_id}` | Retrieve workflow state |
+| POST | `/v1/workflows/{thread_id}/approval` | Submit an approval decision |
+
+### Authentication
+
+The application uses `WAYPOINT_API_TOKEN` as its shared administrator credential.
+
+- The workflow API uses Bearer-token authentication.
+- Dashboard login accepts the same administrator token.
+- After successful dashboard login, the server creates a PostgreSQL-backed session.
+- Dashboard requests use an HTTP-only session cookie and CSRF protection.
+- Sessions expire after eight hours.
+- Logout revokes the server-side session.
+
+The current implementation uses a shared administrator credential rather than individual user accounts or role-based authorization.
+
+## Database and Persistence
+
+PostgreSQL is used for application persistence and workflow state.
+
+### LangGraph Checkpointing
+- PostgreSQL-backed LangGraph checkpointer.
+- Persistent workflow state.
+- Workflow resume after interruptions.
+- Human approval and rejection support.
+
+### Application Tables
+- `workflow_runs`: workflow identifiers, requests, order IDs, statuses, and results.
+- `admin_sessions`: hashed session and CSRF token values with expiration timestamps.
+- Customer and order tables: trusted demo data.
+- Document and memory tables: retrieval-related application data.
+
+### Vector Search
+- pgvector stores embedding vectors.
+- Gemini embeddings are used for semantic retrieval.
+- HNSW indexes support vector similarity search.
+
+## AI Safety and Guardrails
+
+Waypoint uses multiple layers of validation before performing sensitive operations.
+
+### Input Guardrails
+- PII detection and redaction.
+- Prompt-injection screening.
+- Input validation.
+- Token-budget constraints.
+
+### SQL Safety
+- Restricted SQL execution.
+- Single-SELECT query validation.
+- Allowed-table restrictions.
+- Read-only database connection.
+- Query execution safeguards.
+- Result limits and statement timeouts.
+
+### Human Approval
+- Sensitive refund actions require approval.
+- The workflow pauses before proceeding.
+- Approval or rejection resumes the saved workflow state.
+
+## Machine Learning Experiments
+
+Waypoint includes experiments comparing prompt-based intent classification with lightweight fine-tuned classification models.
+
+### Intent Classification Benchmark
+
+| Approach | Accuracy | Latency | Estimated Cost |
+|---|---:|---:|---:|
+| Base Gemini prompt | 95% | 1,759 ms | $0.043 |
+| Optimized Gemini prompt | 100% | 2,962 ms | $0.075 |
+| LoRA v1 | 75% | 64 ms | $0 |
+| LoRA v2 | 95% | 53 ms | $0 |
+
+**Benchmark context:**
+- Prompt-based results use a fixed 20-case evaluation subset.
+- LoRA experiments use a separate held-out evaluation set.
+- LoRA v2 was improved after reviewing v1 classification errors.
+- Latency and cost are experiment-specific measurements, not production guarantees.
+- Zero-cost LoRA inference excludes model training and hardware costs.
+
+### Training Dependencies
+
+Optional machine learning dependencies can be installed with:
+
+```bash
+python -m pip install -e ".[ml]"
+```
+
+The optional dependencies include PyTorch, Transformers, PEFT, Datasets, scikit-learn, and Accelerate.
+
+## Testing and Code Quality
+
+Backend tests:
+
+```bash
+python -m pytest
+```
+
+Lint:
+
+```bash
+python -m ruff check .
+```
+
+Formatting check:
+
+```bash
+python -m ruff format --check .
+```
+
+Frontend build:
+
+```bash
+cd frontend
+npm run build
+```
+
+The latest recorded backend test run completed with **139 passing tests**.
+
+The repository also includes GitHub Actions CI for automated validation.
+
+## Docker and Deployment
+
+Waypoint uses a multi-stage Docker build.
+
+### Frontend Build Stage
+- Node.js 22.
+- Installs frontend dependencies.
+- Builds the React application.
+
+### Backend Runtime Stage
+- Python 3.12.
+- Installs the Python package.
+- Copies the compiled frontend assets into the backend image.
+- Runs FastAPI with Uvicorn.
+
+FastAPI serves both the backend API and the compiled React dashboard from the same origin in the deployed application.
+
+### Staging Environment
+
+https://waypoint-staging-ru1d.onrender.com
+
+Deployment configuration:
+- Docker-based Render service.
+- PostgreSQL database hosted on Neon.
+- Environment variables configured through the hosting dashboard.
+- Manual deployment from the `master` branch.
+
+Required environment configuration includes:
+
+- `GEMINI_API_KEY`
+- `DATABASE_URL`
+- `READONLY_DATABASE_URL`
+- `WAYPOINT_API_TOKEN`
+- `COOKIE_SECURE`
+
+The free Render instance may sleep after inactivity.
+
+## Known Limitations
+
+- Refund execution is simulated; no real payment provider is connected.
+- Dashboard access uses a shared administrator credential rather than individual user accounts.
+- Role-based authorization is not implemented.
+- Gemini requests are subject to API quotas and availability.
+- Some SQL error-recovery experiments have been validated offline and are not fully integrated into the deployed workflow.
+
+## Roadmap
+
+- Expand automated evaluation datasets.
+- Add individual users and role-based authorization.
+- Integrate a real payment-provider sandbox.
+- Improve dashboard analytics and observability.
+- Expand workflow monitoring and operational metrics.
+
+## Author
+
+**Abhinav Talluri**
+
+- GitHub: https://github.com/Abhinav-515
+- LinkedIn: https://www.linkedin.com/in/abhinavtalluri/
+
+## Project Summary
+
+Waypoint demonstrates practical AI engineering through:
+
+- Stateful workflow orchestration with LangGraph.
+- Full-stack application development with FastAPI and React.
+- Persistent workflow execution with PostgreSQL.
+- Retrieval and vector search with pgvector.
+- AI safety guardrails and restricted SQL execution.
+- Human-in-the-loop approval workflows.
+- MCP-based tool integration.
+- Machine learning experiments and evaluation.
+- Docker-based deployment and automated testing.

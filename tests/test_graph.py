@@ -130,11 +130,24 @@ def test_support_never_calls_mcp(monkeypatch):
 
 
 def test_end_to_end_with_real_mcp_server(monkeypatch):
-    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake_llm("refund", [GOOD]))
+    fake_llm = make_fake_llm("refund", [GOOD])
+    monkeypatch.setattr(graph_module.llm, "call_llm", fake_llm)
+    monkeypatch.setattr(graph_module.agent, "call_llm", fake_llm)
+
     g = build_graph(InMemorySaver())
     config = {"configurable": {"thread_id": "t3"}}
-    g.invoke({"request": "refund please", "order_id": "A1001", "attempts": 0}, config)
+
+    g.invoke(
+        {
+            "request": "refund please",
+            "order_id": "A1001",
+            "attempts": 0,
+        },
+        config,
+    )
+
     snap = g.get_state(config)
+
     assert snap.next == ("human_approval",)
     assert snap.values["amount"] == 49.99
     assert snap.values["order"]["item"] == "Blender"
