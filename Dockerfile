@@ -1,3 +1,15 @@
+FROM node:22-slim AS frontend-build
+
+WORKDIR /frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+
+RUN npm ci
+
+COPY frontend/ ./
+
+RUN npm run build
+
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1
@@ -13,6 +25,8 @@ RUN python -m pip install --no-cache-dir --upgrade pip \
     && python -m pip install --no-cache-dir -e . \
     && useradd --create-home --shell /usr/sbin/nologin waypoint \
     && chown -R waypoint:waypoint /app
+
+COPY --from=frontend-build /frontend/dist /app/frontend/dist
 
 USER waypoint
 
