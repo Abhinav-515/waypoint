@@ -23,6 +23,9 @@ function App() {
   const [historyStatus, setHistoryStatus] = useState('all')
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const [selectedWorkflow, setSelectedWorkflow] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
   const historyPageSize = 10
 
   const filteredHistory = historyWorkflows.filter((item) =>
@@ -181,7 +184,29 @@ function App() {
       cancelled = true
     }
   }, [authenticated, active, historyPage, historyStatus, workflowRefresh])
+  async function handleSelectWorkflow(threadId) {
+    setSelectedWorkflow(null)
+    setDetailError('')
+    setDetailLoading(true)
 
+    try {
+      const response = await fetch(
+        `/dashboard-api/workflows/${encodeURIComponent(threadId)}`,
+        { credentials: 'include' }
+      )
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.detail || 'Unable to load workflow details.')
+      }
+
+      setSelectedWorkflow(data)
+    } catch (error) {
+      setDetailError(error.message || 'Unable to load workflow details.')
+    } finally {
+      setDetailLoading(false)
+    }
+  }
   async function handleCreateWorkflow(event) {
     event.preventDefault()
     setCreateError('')
@@ -460,7 +485,7 @@ function App() {
                     {filtered.map((item) => (
                       <tr key={item.id} className="border-b border-slate-50 last:border-0">
                         <td className="py-4">
-                          <p className="font-semibold text-slate-800">{item.id}</p>
+                          <button type="button" onClick={() => handleSelectWorkflow(item.id)} className="text-left font-semibold text-blue-600 hover:text-blue-800 hover:underline">{item.id}</button>
                           <p className="mt-1 max-w-52 truncate text-xs text-slate-500">{item.request}</p>
                         </td>
                         <td className="py-4 text-slate-600">{item.orderId || '?'}</td>
@@ -617,7 +642,54 @@ function App() {
                   Search and review previously recorded customer support workflows.
                 </p>
               </div>
-
+              {(detailLoading || detailError || selectedWorkflow) && (
+                <div className="rounded-xl border border-blue-200 bg-white p-6 shadow-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <h4 className="font-semibold text-slate-900">Workflow details</h4>
+                    {selectedWorkflow && (
+                      <button type="button" onClick={() => setSelectedWorkflow(null)} className="text-sm font-medium text-slate-500 hover:text-slate-800">
+                        Close
+                      </button>
+                    )}
+                  </div>
+                  {detailLoading && <p className="mt-4 text-sm text-slate-500">Loading workflow details...</p>}
+                  {detailError && <p role="alert" className="mt-4 text-sm text-red-600">{detailError}</p>}
+                  {selectedWorkflow && (
+                    <div className="mt-4 space-y-4 text-sm">
+                      <div>
+                        <p className="text-xs font-semibold uppercase text-slate-500">Customer request</p>
+                        <p className="mt-1 text-slate-800">{selectedWorkflow.request || 'Not provided'}</p>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <p className="text-xs font-semibold uppercase text-slate-500">Order ID</p>
+                          <p className="mt-1 text-slate-800">{selectedWorkflow.order_id || 'Not provided'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold uppercase text-slate-500">Status</p>
+                          <p className="mt-1 text-slate-800">{selectedWorkflow.status || 'Unknown'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold uppercase text-slate-500">Created</p>
+                          <p className="mt-1 text-slate-800">{selectedWorkflow.created_at ? new Date(selectedWorkflow.created_at).toLocaleString() : 'Not available'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold uppercase text-slate-500">Last updated</p>
+                          <p className="mt-1 text-slate-800">{selectedWorkflow.updated_at ? new Date(selectedWorkflow.updated_at).toLocaleString() : 'Not available'}</p>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase text-slate-500">Workflow ID</p>
+                        <p className="mt-1 break-all font-mono text-xs text-slate-700">{selectedWorkflow.thread_id}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase text-slate-500">Result</p>
+                        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs text-slate-700">{selectedWorkflow.result == null ? 'No result recorded.' : typeof selectedWorkflow.result === 'string' ? selectedWorkflow.result : JSON.stringify(selectedWorkflow.result, null, 2)}</pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
                   <div>

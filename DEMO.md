@@ -76,7 +76,7 @@ Expected: all three are blocked. Even if one got through, the database role `way
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: 122 passed (latest local full-suite result). None of the tests call Gemini.
+Expected: 139 passed (latest local full-suite result). None of the tests call Gemini.
 
 ## Demo 4: Support and refund workflow API (Day 29)
 

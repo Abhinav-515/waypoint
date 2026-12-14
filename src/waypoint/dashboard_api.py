@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from waypoint.dashboard_auth import require_dashboard_csrf, require_dashboard_session
-from waypoint.runs import list_runs
+from waypoint.runs import get_run, list_runs
 
 router = APIRouter(
     prefix="/dashboard-api",
@@ -30,6 +30,21 @@ def dashboard_workflows(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/workflows/{thread_id}")
+def dashboard_workflow_detail(
+    thread_id: str,
+    session_id: Annotated[str, Depends(require_dashboard_session)],
+):
+    record = get_run(thread_id)
+
+    if record is None:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=404, detail="Workflow not found.")
+
+    return record
 
 
 class DashboardWorkflowRequest(BaseModel):
