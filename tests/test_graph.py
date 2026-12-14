@@ -38,7 +38,9 @@ def fake_mcp(response):
 
 
 def start(monkeypatch, intent, drafts, mcp_response=None, extra=None):
-    monkeypatch.setattr(graph_module.llm, "call_llm", make_fake_llm(intent, drafts))
+    fake_llm = make_fake_llm(intent, drafts)
+    monkeypatch.setattr(graph_module.llm, "call_llm", fake_llm)
+    monkeypatch.setattr(graph_module.agent, "call_llm", fake_llm)
     monkeypatch.setattr(
         graph_module.mcp_client,
         "call_tool",

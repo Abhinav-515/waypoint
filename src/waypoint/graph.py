@@ -4,8 +4,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from pydantic import BaseModel
 
-from waypoint import llm, mcp_client
-from waypoint.config import MODEL_FAST, MODEL_SMART
+from waypoint import agent, llm, mcp_client
+from waypoint.config import MODEL_FAST
 from waypoint.memory import search_docs
 
 
@@ -95,7 +95,7 @@ def draft_refund(state: State) -> dict:
             "\nYour previous draft failed validation. The message must contain "
             f"the exact amount {state['amount']:.2f} and the reason must not be empty."
         )
-    result = llm.call_llm(prompt, MODEL_SMART, schema=RefundDraft)
+    result = agent._call(prompt, schema=RefundDraft)
     return {"draft": result.message, "reason": result.reason, "attempts": attempts}
 
 

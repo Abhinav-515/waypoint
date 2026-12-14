@@ -50,7 +50,10 @@ def _call(prompt, schema=None):
                         mark_smart_exhausted()
                     last = exc
                     break
-                if "503" not in msg and "UNAVAILABLE" not in msg:
+                if not any(
+                    code in msg
+                    for code in ("503", "UNAVAILABLE", "504", "DEADLINE_EXCEEDED")
+                ):
                     raise
                 last = exc
     raise last
