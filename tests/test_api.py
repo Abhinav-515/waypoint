@@ -53,12 +53,29 @@ def client(monkeypatch):
     def fake_checkpointer():
         yield object()
 
+    audit_calls = []
+
+    def capture_audit(thread_id, event_key, event_type, order_id=None, details=None):
+        audit_calls.append(
+            {
+                "thread_id": thread_id,
+                "event_key": event_key,
+                "event_type": event_type,
+                "order_id": order_id,
+                "details": details,
+            }
+        )
+
     monkeypatch.setattr(api, "setup_tracing", lambda name: None)
-    monkeypatch.setattr(api, "init_runs_table", lambda: None)
+    init_calls = []
+    monkeypatch.setattr(api, "init_runs_table", lambda: init_calls.append(True))
     monkeypatch.setattr(api, "postgres_checkpointer", fake_checkpointer)
-    monkeypatch.setattr(api, "build_graph", lambda saver: FakeGraph())
+    monkeypatch.setattr(api, "build_graph", lambda saver, audit_writer: FakeGraph())
+    monkeypatch.setattr(api, "append_audit_event", capture_audit)
     monkeypatch.setenv("WAYPOINT_API_TOKEN", "test-api-token")
     monkeypatch.setenv("COOKIE_SECURE", "false")
+    api.app.state.audit_calls = audit_calls
+    api.app.state.init_runs_calls = init_calls
 
     with TestClient(
         api.app,
@@ -72,6 +89,10 @@ def test_health_endpoint(client):
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "service": "waypoint"}
+
+
+def test_api_startup_initializes_tables(client):
+    assert client.app.state.init_runs_calls == [True]
 
 
 def test_create_support_workflow(client, monkeypatch):
@@ -102,6 +123,8 @@ def test_create_refund_workflow_waits_for_approval(client, monkeypatch):
     assert response.status_code == 201
     assert response.json()["status"] == "awaiting_approval"
     assert response.json()["result"] == "Refund draft"
+    assert client.app.state.audit_calls[0]["event_type"] == "workflow_request_received"
+    assert client.app.state.audit_calls[0]["details"] == {"source": "api"}
 
 
 def test_refund_draft_validation_failure_is_persisted_as_blocked(client, monkeypatch):
@@ -137,6 +160,153 @@ def test_refund_draft_validation_failure_is_persisted_as_blocked(client, monkeyp
     assert len(saved) == 1
     assert saved[0][3] == "blocked"
     assert saved[0][4] == result
+
+
+def test_failed_graph_execution_is_audited_without_exception_text(client, monkeypatch):
+    saved = []
+
+    class FailedGraph:
+        def invoke(self, payload, config):
+            raise RuntimeError("private customer text must not be logged")
+
+    client.app.state.graph = FailedGraph()
+    monkeypatch.setattr(api, "save_run", lambda *args: saved.append(args))
+
+    with pytest.raises(RuntimeError, match="private customer text"):
+        client.post(
+            "/v1/workflows",
+            json={"request": "I want a refund", "order_id": "A1001"},
+        )
+
+    events = client.app.state.audit_calls
+    assert events[-1]["event_type"] == "workflow_failed"
+    assert events[-1]["details"] == {
+        "source": "api",
+        "reason_code": "graph_execution_failed",
+    }
+    assert "private customer text" not in repr(events)
+    assert saved[0][3:] == ("failed", "Workflow execution failed.")
+
+
+def test_failed_graph_preserves_original_exception_when_persistence_fails(
+    client, monkeypatch
+):
+    original_error = RuntimeError("workflow failure")
+
+    class FailedGraph:
+        def invoke(self, payload, config):
+            raise original_error
+
+    def fail_save(*args, **kwargs):
+        raise RuntimeError("summary database failure")
+
+    def fail_failure_audit(
+        thread_id, event_key, event_type, order_id=None, details=None
+    ):
+        if event_type == "workflow_failed":
+            raise RuntimeError("audit database failure")
+        client.app.state.audit_calls.append(
+            {
+                "thread_id": thread_id,
+                "event_key": event_key,
+                "event_type": event_type,
+                "order_id": order_id,
+                "details": details,
+            }
+        )
+
+    monkeypatch.setattr(api.app.state, "graph", FailedGraph())
+    monkeypatch.setattr(api, "save_run", fail_save)
+    monkeypatch.setattr(api, "append_audit_event", fail_failure_audit)
+
+    with pytest.raises(RuntimeError, match="workflow failure") as raised:
+        client.post(
+            "/v1/workflows",
+            json={"request": "I want a refund", "order_id": "A1001"},
+        )
+
+    assert raised.value is original_error
+
+
+def test_audit_endpoint_requires_authentication(client):
+    response = client.get(
+        "/v1/workflows/test-thread/audit",
+        headers={"Authorization": ""},
+    )
+
+    assert response.status_code == 401
+
+
+def test_audit_endpoint_paginates_events(client, monkeypatch):
+    occurred_at = datetime.now(timezone.utc)
+    captured = {}
+    event = {
+        "event_id": 7,
+        "thread_id": "test-thread",
+        "event_key": "draft:2:validation",
+        "event_type": "draft_validation",
+        "order_id": "A1001",
+        "details": {
+            "source": "api",
+            "attempt": 2,
+            "amount_valid": True,
+            "reason_valid": True,
+            "outcome": "valid",
+            "reason_code": "draft_valid",
+        },
+        "occurred_at": occurred_at,
+    }
+
+    def fake_list_audit_events(thread_id, limit, offset):
+        captured.update(thread_id=thread_id, limit=limit, offset=offset)
+        return {"items": [event], "total": 3}
+
+    monkeypatch.setattr(api, "list_audit_events", fake_list_audit_events)
+    response = client.get("/v1/workflows/test-thread/audit?limit=1&offset=2")
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 3
+    assert response.json()["limit"] == 1
+    assert response.json()["offset"] == 2
+    assert response.json()["items"][0]["event_id"] == 7
+    assert captured == {"thread_id": "test-thread", "limit": 1, "offset": 2}
+
+
+def test_audit_endpoint_returns_events_with_valid_token(client, monkeypatch):
+    event = {
+        "event_id": 8,
+        "thread_id": "test-thread",
+        "event_key": "workflow:request-received",
+        "event_type": "workflow_request_received",
+        "order_id": "A1001",
+        "details": {"source": "api"},
+        "occurred_at": datetime.now(timezone.utc),
+    }
+    monkeypatch.setattr(
+        api,
+        "list_audit_events",
+        lambda *args, **kwargs: {"items": [event], "total": 1},
+    )
+
+    response = client.get(
+        "/v1/workflows/test-thread/audit",
+        headers={"Authorization": "Bearer test-api-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"][0]["event_type"] == "workflow_request_received"
+
+
+def test_audit_endpoint_returns_404_for_missing_events(client, monkeypatch):
+    monkeypatch.setattr(
+        api,
+        "list_audit_events",
+        lambda *args, **kwargs: {"items": [], "total": 0},
+    )
+
+    response = client.get("/v1/workflows/unknown/audit")
+
+    assert response.status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -230,10 +400,13 @@ def test_approval_of_non_pending_workflow_returns_409(client, monkeypatch):
 
 
 def test_prompt_injection_is_rejected(client, monkeypatch):
+    saved = []
+
     def reject_input(value):
         raise api.PromptInjectionDetected("blocked")
 
     monkeypatch.setattr(api, "guard_input", reject_input)
+    monkeypatch.setattr(api, "save_run", lambda *args: saved.append(args))
 
     response = client.post(
         "/v1/workflows",
@@ -242,9 +415,21 @@ def test_prompt_injection_is_rejected(client, monkeypatch):
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Request blocked by security checks."
+    assert saved[0][1] == "Request omitted because input validation failed."
+    assert [event["event_type"] for event in client.app.state.audit_calls] == [
+        "workflow_request_received",
+        "workflow_blocked",
+    ]
+    assert (
+        client.app.state.audit_calls[-1]["details"]["reason_code"]
+        == "prompt_injection_blocked"
+    )
+    assert "Ignore all previous instructions" not in repr(client.app.state.audit_calls)
 
 
 def test_budget_exceeded_returns_413(client, monkeypatch):
+    monkeypatch.setattr(api, "save_run", lambda *args: None)
+
     def reject_input(value):
         raise api.BudgetExceeded("budget exceeded")
 
@@ -260,6 +445,8 @@ def test_budget_exceeded_returns_413(client, monkeypatch):
 
 
 def test_generic_guardrail_error_returns_400(client, monkeypatch):
+    monkeypatch.setattr(api, "save_run", lambda *args: None)
+
     def reject_input(value):
         raise api.GuardrailError("invalid input")
 
@@ -415,6 +602,20 @@ def test_list_workflows_passes_pagination_and_status(client, monkeypatch):
         "offset": 20,
         "status": "completed",
     }
+
+
+def test_list_workflows_accepts_failed_status(client, monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        api,
+        "list_runs",
+        lambda **kwargs: captured.update(kwargs) or {"items": [], "total": 0},
+    )
+
+    response = client.get("/v1/workflows?status=failed")
+
+    assert response.status_code == 200
+    assert captured["status"] == "failed"
 
 
 @pytest.mark.parametrize(

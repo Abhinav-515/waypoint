@@ -1,12 +1,21 @@
 import uuid
+from contextlib import contextmanager
 from typing import TypedDict
 
+import pytest
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
-from sqlalchemy import text
+from sqlalchemy import exc, text
 
+from waypoint import runs
 from waypoint.db import postgres_checkpointer
-from waypoint.runs import engine, get_run, save_run
+from waypoint.runs import (
+    append_audit_event,
+    engine,
+    get_run,
+    list_audit_events,
+    save_run,
+)
 
 
 class Mini(TypedDict):
@@ -83,3 +92,149 @@ def test_get_run_returns_record_or_none():
             conn.execute(
                 text("delete from workflow_runs where thread_id = :t"), {"t": tid}
             )
+
+
+def test_audit_events_are_idempotent_and_paginated():
+    tid = "audit-" + str(uuid.uuid4())
+    try:
+        assert append_audit_event(
+            tid,
+            "workflow:request-received",
+            "workflow_request_received",
+            order_id="A1001",
+            details={"source": "api"},
+        )
+        assert not append_audit_event(
+            tid,
+            "workflow:request-received",
+            "workflow_request_received",
+            order_id="A1001",
+            details={"source": "api"},
+        )
+        assert append_audit_event(
+            tid,
+            "order-lookup:started",
+            "order_lookup_started",
+            order_id="A1001",
+            details={"source": "api"},
+        )
+
+        first_page = list_audit_events(tid, limit=1, offset=0)
+        second_page = list_audit_events(tid, limit=1, offset=1)
+
+        assert first_page["total"] == 2
+        assert len(first_page["items"]) == 1
+        assert len(second_page["items"]) == 1
+        assert first_page["items"][0]["event_key"] == "workflow:request-received"
+        assert second_page["items"][0]["event_key"] == "order-lookup:started"
+        assert first_page["items"][0]["event_id"] < second_page["items"][0]["event_id"]
+        assert first_page["items"][0]["occurred_at"] is not None
+        with engine.connect() as conn:
+            index = conn.execute(
+                text(
+                    "select indexdef from pg_indexes "
+                    "where tablename = 'workflow_audit_events' "
+                    "and indexname = 'workflow_audit_events_thread_order_idx'"
+                )
+            ).scalar_one()
+        assert "(thread_id, occurred_at, event_id)" in index
+    finally:
+        with engine.begin() as conn:
+            conn.execute(
+                text("delete from workflow_audit_events where thread_id = :t"),
+                {"t": tid},
+            )
+
+
+@pytest.mark.parametrize(
+    ("event_type", "order_id", "details"),
+    [
+        ("order_lookup_started", "A1001", {"source": "api"}),
+        ("workflow_request_received", "A1002", {"source": "api"}),
+        ("workflow_request_received", "A1001", {"source": "cli"}),
+    ],
+)
+def test_audit_event_key_conflicts_with_different_data(event_type, order_id, details):
+    tid = "audit-" + str(uuid.uuid4())
+    try:
+        assert append_audit_event(
+            tid,
+            "workflow:request-received",
+            "workflow_request_received",
+            order_id="A1001",
+            details={"source": "api"},
+        )
+
+        with pytest.raises(
+            runs.AuditEventConflictError,
+            match="reused with different event data",
+        ):
+            append_audit_event(
+                tid,
+                "workflow:request-received",
+                event_type,
+                order_id=order_id,
+                details=details,
+            )
+    finally:
+        with engine.begin() as conn:
+            conn.execute(
+                text("delete from workflow_audit_events where thread_id = :t"),
+                {"t": tid},
+            )
+
+
+def test_audit_append_and_list_do_not_initialize_schema(monkeypatch):
+    runs.init_runs_table()
+    monkeypatch.setattr(
+        runs,
+        "init_runs_table",
+        lambda: pytest.fail("audit operations must not execute schema DDL"),
+    )
+    tid = "audit-" + str(uuid.uuid4())
+    try:
+        assert append_audit_event(
+            tid,
+            "workflow:request-received",
+            "workflow_request_received",
+            details={"source": "api"},
+        )
+        assert list_audit_events(tid)["total"] == 1
+    finally:
+        with engine.begin() as conn:
+            conn.execute(
+                text("delete from workflow_audit_events where thread_id = :t"),
+                {"t": tid},
+            )
+
+
+def test_audit_store_rejects_unallowlisted_details():
+    with pytest.raises(ValueError, match="unsupported fields"):
+        append_audit_event(
+            "audit-invalid",
+            "workflow:request-received",
+            "workflow_request_received",
+            details={"source": "api", "request": "customer text"},
+        )
+
+
+def test_audit_store_surfaces_database_errors(monkeypatch):
+    class BrokenConnection:
+        def execute(self, statement, params):
+            raise exc.OperationalError("insert audit event", params, RuntimeError("db"))
+
+    class BrokenEngine:
+        @contextmanager
+        def begin(self):
+            yield BrokenConnection()
+
+    monkeypatch.setattr(runs, "init_runs_table", lambda: None)
+    monkeypatch.setattr(runs, "engine", BrokenEngine())
+
+    with pytest.raises(exc.OperationalError):
+        append_audit_event(
+            "audit-failure",
+            "workflow:request-received",
+            "workflow_request_received",
+            details={"source": "api"},
+        )

@@ -185,18 +185,39 @@ Expected result:
 Approval is valid only when the graph is paused at its human approval
 interrupt. Invalid or repeated decisions must not resume a completed graph.
 
-## 6. Workflow state and persistence
+### 5.5 Retrieve workflow audit events
+
+**GET /v1/workflows/{thread_id}/audit**
+
+Requires the existing Bearer-token authentication. Supports `limit` (1-100,
+default 50) and non-negative `offset` pagination. Events are ordered by
+database timestamp and event ID; an unknown thread ID returns HTTP 404.
+
+The endpoint returns structured lifecycle events only. It does not expose
+customer requests, prompts, generated drafts or generated reasons.
+
+## 6. Workflow state, audit and persistence
 
 - Generate a unique UUID for each workflow.
 - Use the UUID as LangGraph's configurable `thread_id`.
 - Use `PostgresSaver` for graph checkpoints.
 - Use `workflow_runs` for readable workflow status and result.
+- Use append-only `workflow_audit_events` for lifecycle and decision history.
 - Persist state transitions after graph execution and approval.
 - Retrieve state from the checkpointer when resuming a workflow.
 - Never generate a new thread ID when continuing an existing workflow.
 
 The existing graph is the source of workflow execution state.
-The run table provides a readable operational record. The current `runs.py` supports initialization and upsert, but does not yet expose a read operation. Day 29 must add a safe retrieval function for the workflow status endpoint.
+The run table provides the current readable workflow status; audit events
+provide an ordered lifecycle history. Audit events use database-generated
+timestamps and event IDs, with a unique `(thread_id, event_key)` constraint
+for idempotent writes across graph replays. The event table is additive and
+does not replace workflow summaries or LangGraph checkpoints.
+
+Audit details contain only allowlisted metadata and fixed reason codes.
+Requests, prompts, drafts, generated reasons, tool response bodies and
+exception messages are not copied into audit events. Audit writes are
+synchronous; a persistence failure propagates and stops workflow progress.
 
 The existing CLI generates UUID thread IDs, saves `awaiting_approval` before waiting for a decision, and saves `completed` or `rejected` after resuming the graph. The API should preserve this lifecycle.
 

@@ -311,6 +311,7 @@ The MCP server exposes application tools for compatible MCP clients.
 | POST | `/v1/workflows` | Create a workflow |
 | GET | `/v1/workflows` | List workflows with optional status filtering |
 | GET | `/v1/workflows/{thread_id}` | Retrieve workflow state |
+| GET | `/v1/workflows/{thread_id}/audit` | Retrieve paginated workflow audit events |
 | POST | `/v1/workflows/{thread_id}/approval` | Submit an approval decision |
 
 ### Authentication
@@ -338,6 +339,7 @@ PostgreSQL is used for application persistence and workflow state.
 
 ### Application Tables
 - `workflow_runs`: workflow identifiers, requests, order IDs, statuses, and results.
+- `workflow_audit_events`: append-only lifecycle and decision events, with database timestamps and structured, allowlisted details.
 - `admin_sessions`: hashed session and CSRF token values with expiration timestamps.
 - Customer and order tables: trusted demo data.
 - Document and memory tables: retrieval-related application data.

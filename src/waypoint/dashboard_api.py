@@ -19,7 +19,7 @@ def dashboard_workflows(
     offset: int = Query(default=0, ge=0),
     status: str | None = Query(
         default=None,
-        pattern="^(awaiting_approval|completed|rejected|blocked)$",
+        pattern="^(awaiting_approval|completed|rejected|blocked|failed)$",
     ),
 ):
     result = list_runs(limit=limit, offset=offset, status=status)

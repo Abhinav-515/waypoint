@@ -22,7 +22,15 @@ from waypoint.guardrails import (
     PromptInjectionDetected,
     guard_input,
 )
-from waypoint.runs import get_run, init_runs_table, list_runs, save_run
+from waypoint.runs import (
+    append_audit_event,
+    get_run,
+    init_runs_table,
+    list_audit_events,
+    list_runs,
+    persist_workflow_failure_best_effort,
+    save_run,
+)
 from waypoint.tracing import setup_tracing
 
 
@@ -50,6 +58,23 @@ class WorkflowRecord(WorkflowResponse):
 
 class WorkflowListResponse(BaseModel):
     items: list[WorkflowRecord]
+    total: int
+    limit: int
+    offset: int
+
+
+class WorkflowAuditEvent(BaseModel):
+    event_id: int
+    thread_id: str
+    event_key: str
+    event_type: str
+    order_id: str | None = None
+    details: dict[str, object]
+    occurred_at: datetime
+
+
+class WorkflowAuditResponse(BaseModel):
+    items: list[WorkflowAuditEvent]
     total: int
     limit: int
     offset: int
@@ -86,7 +111,7 @@ async def lifespan(app: FastAPI):
     setup_tracing("waypoint-api")
     init_runs_table()
     with postgres_checkpointer() as saver:
-        app.state.graph = build_graph(saver)
+        app.state.graph = build_graph(saver, audit_writer=append_audit_event)
         yield
         app.state.graph = None
 
@@ -114,33 +139,104 @@ def health():
 )
 def create_workflow(payload: WorkflowRequest):
     thread_id = str(uuid.uuid4())
+    order_id = payload.order_id.strip() if payload.order_id else None
+    append_audit_event(
+        thread_id,
+        "workflow:request-received",
+        "workflow_request_received",
+        order_id=order_id,
+        details={"source": "api"},
+    )
 
     try:
         guarded = guard_input(payload.request)
     except PromptInjectionDetected:
+        append_audit_event(
+            thread_id,
+            "workflow:blocked",
+            "workflow_blocked",
+            order_id=order_id,
+            details={
+                "source": "api",
+                "reason_code": "prompt_injection_blocked",
+            },
+        )
+        save_run(
+            thread_id,
+            "Request omitted because input validation failed.",
+            order_id,
+            "blocked",
+            "Request blocked by security checks.",
+        )
         raise HTTPException(
             status_code=400, detail="Request blocked by security checks."
         )
     except BudgetExceeded:
+        append_audit_event(
+            thread_id,
+            "workflow:blocked",
+            "workflow_blocked",
+            order_id=order_id,
+            details={"source": "api", "reason_code": "input_budget_exceeded"},
+        )
+        save_run(
+            thread_id,
+            "Request omitted because input validation failed.",
+            order_id,
+            "blocked",
+            "Request exceeds the allowed input budget.",
+        )
         raise HTTPException(
             status_code=413, detail="Request exceeds the allowed input budget."
         )
     except GuardrailError:
+        append_audit_event(
+            thread_id,
+            "workflow:blocked",
+            "workflow_blocked",
+            order_id=order_id,
+            details={"source": "api", "reason_code": "request_validation_failed"},
+        )
+        save_run(
+            thread_id,
+            "Request omitted because input validation failed.",
+            order_id,
+            "blocked",
+            "Request failed validation.",
+        )
         raise HTTPException(status_code=400, detail="Request failed validation.")
 
     request = guarded.text
-    order_id = payload.order_id.strip() if payload.order_id else None
     graph = getattr(app.state, "graph", None)
     if graph is None:
+        save_run(thread_id, request, order_id, "failed", "Workflow execution failed.")
+        append_audit_event(
+            thread_id,
+            "workflow:failed",
+            "workflow_failed",
+            order_id=order_id,
+            details={"source": "api", "reason_code": "workflow_service_unavailable"},
+        )
         raise HTTPException(status_code=503, detail="Workflow service is unavailable.")
 
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": thread_id, "audit_source": "api"}}
 
-    graph.invoke(
-        {"request": request, "order_id": order_id, "attempts": 0},
-        config,
-    )
-    snapshot = graph.get_state(config)
+    try:
+        graph.invoke(
+            {"request": request, "order_id": order_id, "attempts": 0},
+            config,
+        )
+        snapshot = graph.get_state(config)
+    except Exception:
+        persist_workflow_failure_best_effort(
+            thread_id,
+            request,
+            order_id,
+            "api",
+            save_summary=save_run,
+            audit_writer=append_audit_event,
+        )
+        raise
     values = snapshot.values
 
     if values.get("blocked"):
@@ -174,7 +270,7 @@ def read_workflows(
     offset: int = Query(default=0, ge=0),
     status: str | None = Query(
         default=None,
-        pattern="^(awaiting_approval|completed|rejected|blocked)$",
+        pattern="^(awaiting_approval|completed|rejected|blocked|failed)$",
     ),
 ):
     result = list_runs(limit=limit, offset=offset, status=status)
@@ -200,6 +296,27 @@ def read_workflow(thread_id: str):
     return WorkflowRecord(**record)
 
 
+@app.get(
+    "/v1/workflows/{thread_id}/audit",
+    response_model=WorkflowAuditResponse,
+    dependencies=[Depends(require_api_token)],
+)
+def read_workflow_audit(
+    thread_id: str,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    result = list_audit_events(thread_id, limit=limit, offset=offset)
+    if result["total"] == 0:
+        raise HTTPException(status_code=404, detail="Workflow audit not found.")
+    return WorkflowAuditResponse(
+        items=result["items"],
+        total=result["total"],
+        limit=limit,
+        offset=offset,
+    )
+
+
 @app.post(
     "/v1/workflows/{thread_id}/approval",
     response_model=WorkflowResponse,
@@ -220,13 +337,24 @@ def approve_workflow(thread_id: str, payload: ApprovalRequest):
     if graph is None:
         raise HTTPException(status_code=503, detail="Workflow service is unavailable.")
 
-    config = {"configurable": {"thread_id": thread_id}}
-    graph.invoke(
-        Command(resume={"approved": payload.approved}),
-        config,
-    )
+    config = {"configurable": {"thread_id": thread_id, "audit_source": "api"}}
+    try:
+        graph.invoke(
+            Command(resume={"approved": payload.approved}),
+            config,
+        )
+        snapshot = graph.get_state(config)
+    except Exception:
+        persist_workflow_failure_best_effort(
+            thread_id,
+            record["request"],
+            record["order_id"],
+            "api",
+            save_summary=save_run,
+            audit_writer=append_audit_event,
+        )
+        raise
 
-    snapshot = graph.get_state(config)
     result = snapshot.values.get("result")
     status = "completed" if payload.approved else "rejected"
 

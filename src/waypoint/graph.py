@@ -1,8 +1,10 @@
+import logging
 import math
 import re
 from decimal import Decimal, InvalidOperation
 from typing import TypedDict
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from pydantic import BaseModel
@@ -10,6 +12,8 @@ from pydantic import BaseModel
 from waypoint import agent, llm, mcp_client
 from waypoint.config import MODEL_FAST
 from waypoint.memory import search_docs
+
+logger = logging.getLogger(__name__)
 
 _CENT = Decimal("0.01")
 _CURRENCY_AMOUNT_RE = re.compile(
@@ -174,12 +178,14 @@ def fetch_order(state: State) -> dict:
         return {
             "order": {},
             "result": f"Order {state['order_id']} not found. No refund started.",
+            "_audit_lookup_outcome": "not_found",
         }
     order = data["order"]
     if order["status"] == "refunded":
         return {
             "order": {},
             "result": f"Order {order['order_id']} was already refunded. No refund started.",
+            "_audit_lookup_outcome": "already_refunded",
         }
     amount = _parse_refund_amount(order.get("amount"))
     if amount is None:
@@ -189,6 +195,7 @@ def fetch_order(state: State) -> dict:
             "result": (
                 "Order has an invalid refund amount. No draft or refund was started."
             ),
+            "_audit_lookup_outcome": "invalid_amount",
         }
     try:
         state_amount = float(amount)
@@ -201,8 +208,13 @@ def fetch_order(state: State) -> dict:
             "result": (
                 "Order has an invalid refund amount. No draft or refund was started."
             ),
+            "_audit_lookup_outcome": "invalid_amount",
         }
-    return {"order": order, "amount": state_amount}
+    return {
+        "order": order,
+        "amount": state_amount,
+        "_audit_lookup_outcome": "found",
+    }
 
 
 def route_order(state: State) -> str:
@@ -230,6 +242,15 @@ def draft_refund(state: State) -> dict:
 
 
 def route_quality(state: State) -> str:
+    amount_ok, reason_ok = _draft_quality(state)
+    if amount_ok and reason_ok:
+        return "done"
+    if state["attempts"] >= 3:
+        return "failed"
+    return "retry"
+
+
+def _draft_quality(state: State) -> tuple[bool, bool]:
     amount = _parse_refund_amount(state.get("amount"))
     amount_ok = amount is not None and _has_exact_currency_amount(
         state.get("draft", ""), amount
@@ -239,11 +260,7 @@ def route_quality(state: State) -> str:
         state.get("request", ""),
         (state.get("order") or {}).get("item", ""),
     )
-    if amount_ok and reason_ok:
-        return "done"
-    if state["attempts"] >= 3:
-        return "failed"
-    return "retry"
+    return amount_ok, reason_ok
 
 
 def human_approval(state: State) -> dict:
@@ -291,17 +308,272 @@ def answer_support(state: State) -> dict:
     return {"draft": llm.call_llm(prompt, MODEL_FAST)}
 
 
-def build_graph(checkpointer=None):
+def build_graph(checkpointer=None, *, audit_writer):
+    if not callable(audit_writer):
+        raise TypeError("audit_writer must be callable.")
+
+    def audit_event(state, config, event_key, event_type, details):
+        configurable = config.get("configurable", {})
+        thread_id = configurable.get("thread_id")
+        source = configurable.get("audit_source")
+        if not thread_id:
+            raise RuntimeError("Audit logging requires a workflow thread ID.")
+        if source not in {"api", "cli"}:
+            raise RuntimeError("Audit logging requires a valid workflow source.")
+        event_details = {"source": source, **details}
+        order = state.get("order") or {}
+        order_id = order.get("order_id") or state.get("order_id")
+        audit_writer(
+            thread_id,
+            event_key,
+            event_type,
+            order_id=order_id,
+            details=event_details,
+        )
+
+    def audited_classify(state: State, config: RunnableConfig) -> dict:
+        result = classify(state)
+        audit_event(
+            state,
+            config,
+            "intent:classified",
+            "workflow_intent_classified",
+            {"intent": result["intent"]},
+        )
+        return result
+
+    def audited_fetch_order(state: State, config: RunnableConfig) -> dict:
+        audit_event(
+            state,
+            config,
+            "order-lookup:started",
+            "order_lookup_started",
+            {},
+        )
+        try:
+            result = fetch_order(state)
+        except Exception:
+            try:
+                audit_event(
+                    state,
+                    config,
+                    "failure:order-lookup",
+                    "workflow_failed",
+                    {"reason_code": "lookup_failed"},
+                )
+            except Exception:  # noqa: BLE001
+                logger.warning("Failed to write order lookup failure audit event.")
+            raise
+
+        outcome = result.pop("_audit_lookup_outcome")
+        audit_event(
+            state,
+            config,
+            "order-lookup:completed",
+            "order_lookup_completed",
+            {"outcome": outcome},
+        )
+        if outcome == "found":
+            amount = _parse_refund_amount(result["amount"])
+            audit_event(
+                state,
+                config,
+                "source-amount:validated",
+                "source_amount_validation",
+                {
+                    "valid": True,
+                    "reason_code": "source_amount_valid",
+                    "amount": f"{amount:.2f}",
+                },
+            )
+        elif outcome == "invalid_amount":
+            audit_event(
+                state,
+                config,
+                "source-amount:invalid",
+                "source_amount_validation",
+                {
+                    "valid": False,
+                    "reason_code": "invalid_source_amount",
+                },
+            )
+            audit_event(
+                state,
+                config,
+                "workflow:blocked",
+                "workflow_blocked",
+                {"reason_code": "invalid_source_amount"},
+            )
+        elif outcome in {"not_found", "already_refunded"}:
+            audit_event(
+                state,
+                config,
+                "workflow:outcome",
+                "workflow_outcome",
+                {
+                    "outcome": "completed",
+                    "reason_code": (
+                        "order_not_found"
+                        if outcome == "not_found"
+                        else "already_refunded"
+                    ),
+                },
+            )
+        return result
+
+    def audited_block_missing_order(state: State, config: RunnableConfig) -> dict:
+        audit_event(
+            state,
+            config,
+            "workflow:blocked",
+            "workflow_blocked",
+            {"reason_code": "missing_order_id"},
+        )
+        return block_missing_order(state)
+
+    def audited_draft_refund(state: State, config: RunnableConfig) -> dict:
+        attempt = state.get("attempts", 0) + 1
+        audit_event(
+            state,
+            config,
+            f"draft:{attempt}:started",
+            "draft_attempt_started",
+            {"attempt": attempt},
+        )
+        try:
+            result = draft_refund(state)
+        except Exception:
+            try:
+                audit_event(
+                    state,
+                    config,
+                    f"draft:{attempt}:failed",
+                    "workflow_failed",
+                    {"reason_code": "draft_generation_failed"},
+                )
+            except Exception:  # noqa: BLE001
+                logger.warning("Failed to write draft generation failure audit event.")
+            raise
+        return result
+
+    def audited_route_quality(state: State, config: RunnableConfig) -> str:
+        outcome = route_quality(state)
+        amount_valid, reason_valid = _draft_quality(state)
+        if outcome == "done":
+            reason_code = "draft_valid"
+            audit_outcome = "valid"
+        elif outcome == "failed":
+            reason_code = "attempts_exhausted"
+            audit_outcome = "blocked"
+        else:
+            reason_code = (
+                "draft_amount_invalid" if not amount_valid else "draft_reason_invalid"
+            )
+            audit_outcome = "retry"
+        attempt = state["attempts"]
+        audit_event(
+            state,
+            config,
+            f"draft:{attempt}:validation",
+            "draft_validation",
+            {
+                "attempt": attempt,
+                "amount_valid": amount_valid,
+                "reason_valid": reason_valid,
+                "outcome": audit_outcome,
+                "reason_code": reason_code,
+            },
+        )
+        return outcome
+
+    def audited_block_invalid_draft(state: State, config: RunnableConfig) -> dict:
+        audit_event(
+            state,
+            config,
+            "workflow:blocked",
+            "workflow_blocked",
+            {"reason_code": "attempts_exhausted"},
+        )
+        return block_invalid_draft(state)
+
+    def audited_human_approval(state: State, config: RunnableConfig) -> dict:
+        amount = _parse_refund_amount(state["amount"])
+        audit_event(
+            state,
+            config,
+            "approval:requested",
+            "approval_requested",
+            {"amount": f"{amount:.2f}"},
+        )
+        result = human_approval(state)
+        approved = result["approved"]
+        audit_event(
+            state,
+            config,
+            "approval:decision",
+            "approval_decision",
+            {
+                "approved": approved,
+                "reason_code": (
+                    "reviewer_approved" if approved else "reviewer_rejected"
+                ),
+            },
+        )
+        return result
+
+    def audited_issue_refund(state: State, config: RunnableConfig) -> dict:
+        amount = _parse_refund_amount(state["amount"])
+        audit_event(
+            state,
+            config,
+            "refund:simulation-started",
+            "refund_simulation_started",
+            {"amount": f"{amount:.2f}"},
+        )
+        result = issue_refund(state)
+        audit_event(
+            state,
+            config,
+            "workflow:outcome",
+            "workflow_outcome",
+            {
+                "outcome": "simulated_refund_completed",
+                "reason_code": "simulated_refund_completed",
+            },
+        )
+        return result
+
+    def audited_rejected(state: State, config: RunnableConfig) -> dict:
+        audit_event(
+            state,
+            config,
+            "workflow:outcome",
+            "workflow_outcome",
+            {"outcome": "rejected", "reason_code": "reviewer_rejected"},
+        )
+        return rejected(state)
+
+    def audited_answer_support(state: State, config: RunnableConfig) -> dict:
+        result = answer_support(state)
+        audit_event(
+            state,
+            config,
+            "workflow:outcome",
+            "workflow_outcome",
+            {"outcome": "support", "reason_code": "support_completed"},
+        )
+        return result
+
     builder = StateGraph(State)
-    builder.add_node("classify", classify)
-    builder.add_node("fetch_order", fetch_order)
-    builder.add_node("block_missing_order", block_missing_order)
-    builder.add_node("block_invalid_draft", block_invalid_draft)
-    builder.add_node("draft_refund", draft_refund)
-    builder.add_node("human_approval", human_approval)
-    builder.add_node("issue_refund", issue_refund)
-    builder.add_node("rejected", rejected)
-    builder.add_node("answer_support", answer_support)
+    builder.add_node("classify", audited_classify)
+    builder.add_node("fetch_order", audited_fetch_order)
+    builder.add_node("block_missing_order", audited_block_missing_order)
+    builder.add_node("block_invalid_draft", audited_block_invalid_draft)
+    builder.add_node("draft_refund", audited_draft_refund)
+    builder.add_node("human_approval", audited_human_approval)
+    builder.add_node("issue_refund", audited_issue_refund)
+    builder.add_node("rejected", audited_rejected)
+    builder.add_node("answer_support", audited_answer_support)
 
     builder.add_edge(START, "classify")
     builder.add_conditional_edges(
@@ -321,7 +593,7 @@ def build_graph(checkpointer=None):
     )
     builder.add_conditional_edges(
         "draft_refund",
-        route_quality,
+        audited_route_quality,
         {
             "retry": "draft_refund",
             "done": "human_approval",
