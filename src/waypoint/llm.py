@@ -1,5 +1,7 @@
 import time
 
+import httpx
+import httpx2
 from google import genai
 from google.genai import types
 
@@ -22,8 +24,7 @@ def _get_client():
 
 
 def call_llm(prompt, model, schema=None, retries=3):
-    """Call Gemini. If schema (a Pydantic class) is given, return a parsed
-    instance of it; otherwise return plain text."""
+    """Call Gemini with retries for transient errors and network timeouts."""
     if schema is not None:
         config = types.GenerateContentConfig(
             temperature=0,
@@ -32,6 +33,11 @@ def call_llm(prompt, model, schema=None, retries=3):
         )
     else:
         config = types.GenerateContentConfig(temperature=0)
+
+    timeout_errors = (
+        httpx.TimeoutException,
+        httpx2.TimeoutException,
+    )
 
     for attempt in range(retries):
         try:
@@ -45,15 +51,21 @@ def call_llm(prompt, model, schema=None, retries=3):
                     model=model, contents=prompt, config=config
                 )
         except Exception as exc:
-            if (
-                any(code in str(exc) for code in ("429", "503", "504"))
-                and attempt < retries - 1
-            ):
+            is_timeout = isinstance(exc, timeout_errors)
+            is_transient_status = any(
+                code in str(exc) for code in ("429", "503", "504")
+            )
+
+            if (is_timeout or is_transient_status) and attempt < retries - 1:
                 time.sleep(5 * (2**attempt))
                 continue
             raise
+
         if schema is not None:
             if response.parsed is None:
                 raise ValueError("Model output did not match the expected schema.")
             return response.parsed
+
         return response.text
+
+    raise RuntimeError("LLM retry loop ended unexpectedly.")
