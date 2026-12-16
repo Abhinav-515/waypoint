@@ -1,5 +1,6 @@
-
+﻿
 import { useEffect, useState } from 'react'
+import { LayoutDashboard, PlusCircle, ClipboardCheck, History } from 'lucide-react'
 
 function App() {
   const [active, setActive] = useState('Overview')
@@ -185,6 +186,7 @@ function App() {
     }
   }, [authenticated, active, historyPage, historyStatus, workflowRefresh])
   async function handleSelectWorkflow(threadId) {
+    setActive('Workflow history')
     setSelectedWorkflow(null)
     setDetailError('')
     setDetailLoading(true)
@@ -365,7 +367,7 @@ function App() {
                 active === item ? 'bg-blue-600 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'
               }`}
             >
-              <span className="w-5 text-center">{({ Overview: 'â–¦', 'Create request': '+', Approvals: 'â—·', 'Workflow history': 'â˜·' })[item]}</span>
+              <span className="w-5 flex justify-center">{item === 'Overview' ? <LayoutDashboard size={18} /> : item === 'Create request' ? <PlusCircle size={18} /> : item === 'Approvals' ? <ClipboardCheck size={18} /> : <History size={18} />}</span>
               {item}
               {item === 'Approvals' && <span className="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-950">{pendingWorkflows.length}</span>}
             </button>
@@ -459,7 +461,7 @@ function App() {
                   <h3 className="font-bold">Recent workflows</h3>
                   <p className="mt-1 text-sm text-slate-500">Latest customer support activity</p>
                 </div>
-                <button onClick={() => setActive('Workflow history')} className="text-sm font-semibold text-blue-600 hover:text-blue-700">View all â†’</button>
+                <button onClick={() => setActive('Workflow history')} className="text-sm font-semibold text-blue-600 hover:text-blue-700">View all -&gt;</button>
               </div>
 
               <div className="mb-4">
@@ -547,7 +549,7 @@ function App() {
 
           <footer className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-5 text-xs text-slate-400">
             <span>Waypoint Support Operations</span>
-            <span>Live workflow data Â· Connected to workflow API</span>
+            <span>Live workflow data | Connected to workflow API</span>
           </footer>
           </>
           ) : active === 'Approvals' ? (
@@ -696,7 +698,7 @@ function App() {
                     <h4 className="font-semibold text-slate-900">All workflows</h4>
                     <p className="mt-1 text-xs text-slate-500">
                       Showing {historyTotal === 0 ? 0 : historyPage * historyPageSize + 1}
-                      {' '}?{' '}
+                      {' '}to{' '}
                       {Math.min((historyPage + 1) * historyPageSize, historyTotal)}
                       {' '}of {historyTotal} workflows
                     </p>
