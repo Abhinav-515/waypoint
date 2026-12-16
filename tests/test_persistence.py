@@ -1,3 +1,4 @@
+import sys
 import uuid
 from contextlib import contextmanager
 from typing import TypedDict
@@ -32,6 +33,37 @@ def build_mini(saver):
     b.add_edge(START, "ask")
     b.add_edge("ask", END)
     return b.compile(checkpointer=saver)
+
+
+def cleanup_audit_thread(thread_id):
+    with engine.begin() as conn:
+        trigger_disabled = False
+        try:
+            conn.execute(
+                text(
+                    "alter table workflow_audit_events disable trigger "
+                    "workflow_audit_events_immutable"
+                )
+            )
+            trigger_disabled = True
+            with conn.begin_nested():
+                conn.execute(
+                    text("delete from workflow_audit_events where thread_id = :t"),
+                    {"t": thread_id},
+                )
+        finally:
+            if trigger_disabled:
+                active_exception = sys.exc_info()[0] is not None
+                try:
+                    conn.execute(
+                        text(
+                            "alter table workflow_audit_events enable trigger "
+                            "workflow_audit_events_immutable"
+                        )
+                    )
+                except Exception:
+                    if not active_exception:
+                        raise
 
 
 def test_save_run_upserts_single_row():
@@ -96,6 +128,7 @@ def test_get_run_returns_record_or_none():
 
 def test_audit_events_are_idempotent_and_paginated():
     tid = "audit-" + str(uuid.uuid4())
+    runs.init_runs_table()
     try:
         assert append_audit_event(
             tid,
@@ -139,11 +172,58 @@ def test_audit_events_are_idempotent_and_paginated():
             ).scalar_one()
         assert "(thread_id, occurred_at, event_id)" in index
     finally:
-        with engine.begin() as conn:
-            conn.execute(
-                text("delete from workflow_audit_events where thread_id = :t"),
-                {"t": tid},
+        cleanup_audit_thread(tid)
+
+
+def test_audit_immutability_trigger_exists_after_initialization():
+    runs.init_runs_table()
+    runs.init_runs_table()
+
+    with engine.connect() as conn:
+        exists = conn.execute(
+            text(
+                "select exists ("
+                "select 1 from pg_trigger "
+                "where tgrelid = 'workflow_audit_events'::regclass "
+                "and tgname = 'workflow_audit_events_immutable' "
+                "and not tgisinternal)"
             )
+        ).scalar_one()
+
+    assert exists
+
+
+def test_audit_insert_succeeds_but_update_and_delete_are_rejected():
+    tid = "audit-" + str(uuid.uuid4())
+    runs.init_runs_table()
+    try:
+        assert append_audit_event(
+            tid,
+            "workflow:request-received",
+            "workflow_request_received",
+            order_id="A1001",
+            details={"source": "api"},
+        )
+        event = list_audit_events(tid)["items"][0]
+
+        with pytest.raises(exc.DBAPIError), engine.begin() as conn:
+            conn.execute(
+                text(
+                    "update workflow_audit_events "
+                    "set details = '{}'::jsonb where event_id = :event_id"
+                ),
+                {"event_id": event["event_id"]},
+            )
+
+        with pytest.raises(exc.DBAPIError), engine.begin() as conn:
+            conn.execute(
+                text("delete from workflow_audit_events where event_id = :event_id"),
+                {"event_id": event["event_id"]},
+            )
+
+        assert list_audit_events(tid)["total"] == 1
+    finally:
+        cleanup_audit_thread(tid)
 
 
 @pytest.mark.parametrize(
@@ -156,6 +236,7 @@ def test_audit_events_are_idempotent_and_paginated():
 )
 def test_audit_event_key_conflicts_with_different_data(event_type, order_id, details):
     tid = "audit-" + str(uuid.uuid4())
+    runs.init_runs_table()
     try:
         assert append_audit_event(
             tid,
@@ -177,11 +258,7 @@ def test_audit_event_key_conflicts_with_different_data(event_type, order_id, det
                 details=details,
             )
     finally:
-        with engine.begin() as conn:
-            conn.execute(
-                text("delete from workflow_audit_events where thread_id = :t"),
-                {"t": tid},
-            )
+        cleanup_audit_thread(tid)
 
 
 def test_audit_append_and_list_do_not_initialize_schema(monkeypatch):
@@ -201,11 +278,7 @@ def test_audit_append_and_list_do_not_initialize_schema(monkeypatch):
         )
         assert list_audit_events(tid)["total"] == 1
     finally:
-        with engine.begin() as conn:
-            conn.execute(
-                text("delete from workflow_audit_events where thread_id = :t"),
-                {"t": tid},
-            )
+        cleanup_audit_thread(tid)
 
 
 def test_audit_store_rejects_unallowlisted_details():

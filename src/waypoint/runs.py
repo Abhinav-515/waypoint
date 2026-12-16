@@ -44,6 +44,39 @@ create index if not exists workflow_audit_events_thread_order_idx
 on workflow_audit_events (thread_id, occurred_at, event_id)
 """
 
+AUDIT_IMMUTABILITY_FUNCTION_DDL = """
+create or replace function prevent_workflow_audit_event_mutation()
+returns trigger
+language plpgsql
+as $function$
+begin
+    raise exception 'workflow_audit_events are immutable';
+end;
+$function$
+"""
+
+AUDIT_IMMUTABILITY_TRIGGER_DDL = """
+do $$
+begin
+    perform pg_advisory_xact_lock(
+        hashtext('waypoint.workflow_audit_events.immutable_trigger')
+    );
+    if not exists (
+        select 1
+        from pg_trigger
+        where tgname = 'workflow_audit_events_immutable'
+          and tgrelid = 'workflow_audit_events'::regclass
+          and not tgisinternal
+    ) then
+        execute 'create trigger workflow_audit_events_immutable
+            before update or delete on workflow_audit_events
+            for each row
+            execute function prevent_workflow_audit_event_mutation()';
+    end if;
+end;
+$$
+"""
+
 AUDIT_DETAIL_KEYS = {
     "workflow_request_received": {"source"},
     "workflow_intent_classified": {"source", "intent"},
@@ -145,6 +178,8 @@ def init_runs_table():
         conn.execute(text(DDL))
         conn.execute(text(AUDIT_DDL))
         conn.execute(text(AUDIT_INDEX_DDL))
+        conn.execute(text(AUDIT_IMMUTABILITY_FUNCTION_DDL))
+        conn.execute(text(AUDIT_IMMUTABILITY_TRIGGER_DDL))
 
 
 def _validate_audit_details(event_type, details):
