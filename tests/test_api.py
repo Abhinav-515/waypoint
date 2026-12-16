@@ -104,6 +104,41 @@ def test_create_refund_workflow_waits_for_approval(client, monkeypatch):
     assert response.json()["result"] == "Refund draft"
 
 
+def test_refund_draft_validation_failure_is_persisted_as_blocked(client, monkeypatch):
+    result = (
+        "Refund draft validation failed after three attempts. "
+        "No approval was requested and no refund was issued."
+    )
+    saved = []
+
+    class ValidationFailureGraph:
+        def __init__(self):
+            self.values = {}
+            self.next = ()
+
+        def invoke(self, payload, config):
+            self.values = {"blocked": True, "result": result}
+
+        def get_state(self, config):
+            return SimpleNamespace(values=self.values, next=self.next)
+
+    monkeypatch.setattr(api.app.state, "graph", ValidationFailureGraph())
+    monkeypatch.setattr(api, "guard_input", lambda value: SimpleNamespace(text=value))
+    monkeypatch.setattr(api, "save_run", lambda *args: saved.append(args))
+
+    response = client.post(
+        "/v1/workflows",
+        json={"request": "I want a refund", "order_id": "A1001"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["status"] == "blocked"
+    assert response.json()["detail"]["result"] == result
+    assert len(saved) == 1
+    assert saved[0][3] == "blocked"
+    assert saved[0][4] == result
+
+
 @pytest.mark.parametrize(
     ("approved", "expected_status", "expected_result"),
     [

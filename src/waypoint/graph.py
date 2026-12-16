@@ -59,6 +59,16 @@ def block_missing_order(state: State) -> dict:
     }
 
 
+def block_invalid_draft(state: State) -> dict:
+    return {
+        "blocked": True,
+        "result": (
+            "Refund draft validation failed after three attempts. "
+            "No approval was requested and no refund was issued."
+        ),
+    }
+
+
 def fetch_order(state: State) -> dict:
     data = mcp_client.call_tool("lookup_order", {"order_id": state["order_id"]})
     if not data.get("found"):
@@ -102,8 +112,10 @@ def draft_refund(state: State) -> dict:
 def route_quality(state: State) -> str:
     amount_ok = f"{state['amount']:.2f}" in state.get("draft", "")
     reason_ok = bool(state.get("reason", "").strip())
-    if (amount_ok and reason_ok) or state["attempts"] >= 3:
+    if amount_ok and reason_ok:
         return "done"
+    if state["attempts"] >= 3:
+        return "failed"
     return "retry"
 
 
@@ -157,6 +169,7 @@ def build_graph(checkpointer=None):
     builder.add_node("classify", classify)
     builder.add_node("fetch_order", fetch_order)
     builder.add_node("block_missing_order", block_missing_order)
+    builder.add_node("block_invalid_draft", block_invalid_draft)
     builder.add_node("draft_refund", draft_refund)
     builder.add_node("human_approval", human_approval)
     builder.add_node("issue_refund", issue_refund)
@@ -182,8 +195,13 @@ def build_graph(checkpointer=None):
     builder.add_conditional_edges(
         "draft_refund",
         route_quality,
-        {"retry": "draft_refund", "done": "human_approval"},
+        {
+            "retry": "draft_refund",
+            "done": "human_approval",
+            "failed": "block_invalid_draft",
+        },
     )
+    builder.add_edge("block_invalid_draft", END)
     builder.add_conditional_edges(
         "human_approval",
         route_approval,

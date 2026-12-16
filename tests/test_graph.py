@@ -84,16 +84,34 @@ def test_reject_moves_no_money(monkeypatch):
     assert "rejected" in final["result"]
 
 
-def test_retry_then_pause(monkeypatch):
-    g, config = start(monkeypatch, "refund", [BAD, GOOD])
+@pytest.mark.parametrize("valid_attempt", [1, 2, 3])
+def test_valid_draft_proceeds_to_approval_on_each_attempt(monkeypatch, valid_attempt):
+    drafts = [BAD] * (valid_attempt - 1) + [GOOD]
+    g, config = start(monkeypatch, "refund", drafts)
     snap = g.get_state(config)
-    assert snap.values["attempts"] == 2
+    assert snap.values["attempts"] == valid_attempt
     assert snap.next == ("human_approval",)
 
 
-def test_loop_stops_at_three_attempts(monkeypatch):
+def test_three_invalid_drafts_block_without_approval_or_refund(monkeypatch):
+    issue_calls = []
+
+    def track_issue_refund(state):
+        issue_calls.append(state)
+        return {"result": "Refund issued (simulated)."}
+
+    monkeypatch.setattr(graph_module, "issue_refund", track_issue_refund)
     g, config = start(monkeypatch, "refund", [BAD, BAD, BAD])
-    assert g.get_state(config).values["attempts"] == 3
+    snap = g.get_state(config)
+    assert snap.values["attempts"] == 3
+    assert snap.next == ()
+    assert snap.values["blocked"] is True
+    assert snap.values["result"] == (
+        "Refund draft validation failed after three attempts. "
+        "No approval was requested and no refund was issued."
+    )
+    assert not snap.tasks
+    assert issue_calls == []
 
 
 def test_unknown_order_stops_early(monkeypatch):
@@ -159,7 +177,7 @@ def test_route_quality_rules():
     assert route_quality({**ok, "reason": ""}) == "retry"
     assert (
         route_quality({"draft": "x", "reason": "", "attempts": 3, "amount": 10.0})
-        == "done"
+        == "failed"
     )
 
 
