@@ -5,7 +5,10 @@ from langgraph.types import Command
 from waypoint import graph as graph_module
 from waypoint.graph import Intent, RefundDraft, build_graph, route_quality
 
-GOOD = RefundDraft(message="Refund $49.99 issued.", reason="item damaged")
+GOOD = RefundDraft(
+    message="Refund $49.99 issued.",
+    reason="blender arrived damaged",
+)
 BAD = RefundDraft(message="Refund issued.", reason="")
 
 ORDER = {
@@ -52,7 +55,11 @@ def start(monkeypatch, intent, drafts, mcp_response=None, extra=None):
     )
     g = build_graph(InMemorySaver())
     config = {"configurable": {"thread_id": "t1"}}
-    state = {"request": "x", "order_id": "A1001", "attempts": 0}
+    state = {
+        "request": "The blender arrived damaged.",
+        "order_id": "A1001",
+        "attempts": 0,
+    }
     state.update(extra or {})
     g.invoke(state, config)
     return g, config
@@ -132,6 +139,36 @@ def test_already_refunded_order_stops(monkeypatch):
     assert "already refunded" in snap.values["result"]
 
 
+@pytest.mark.parametrize(
+    "amount",
+    [None, "not-a-number", "NaN", "Infinity", 0, -1, "0.001", 49.991],
+)
+def test_invalid_source_amount_blocks_before_draft_generation(monkeypatch, amount):
+    draft_calls = []
+
+    def track_draft_refund(state):
+        draft_calls.append(state)
+        return {
+            "draft": "Refund $49.99 issued.",
+            "reason": "blender damaged",
+            "attempts": 1,
+        }
+
+    monkeypatch.setattr(graph_module, "draft_refund", track_draft_refund)
+    g, config = start(
+        monkeypatch,
+        "refund",
+        [],
+        mcp_response={"found": True, "order": {**ORDER, "amount": amount}},
+    )
+    snap = g.get_state(config)
+    assert snap.next == ()
+    assert snap.values["blocked"] is True
+    assert "invalid refund amount" in snap.values["result"]
+    assert snap.values.get("attempts", 0) == 0
+    assert draft_calls == []
+
+
 def test_support_never_calls_mcp(monkeypatch):
     monkeypatch.setattr(graph_module.llm, "call_llm", make_fake_llm("support", []))
 
@@ -157,7 +194,7 @@ def test_end_to_end_with_real_mcp_server(monkeypatch):
 
     g.invoke(
         {
-            "request": "refund please",
+            "request": "The blender arrived damaged; please refund.",
             "order_id": "A1001",
             "attempts": 0,
         },
@@ -172,13 +209,123 @@ def test_end_to_end_with_real_mcp_server(monkeypatch):
 
 
 def test_route_quality_rules():
-    ok = {"draft": "Refund $10.00", "reason": "late", "attempts": 1, "amount": 10.0}
+    ok = {
+        "draft": "Refund $10.00",
+        "reason": "blender damaged",
+        "request": "The blender arrived damaged.",
+        "attempts": 1,
+        "amount": 10.0,
+    }
     assert route_quality(ok) == "done"
     assert route_quality({**ok, "reason": ""}) == "retry"
     assert (
-        route_quality({"draft": "x", "reason": "", "attempts": 3, "amount": 10.0})
+        route_quality(
+            {
+                "draft": "x",
+                "reason": "",
+                "request": "The blender arrived damaged.",
+                "attempts": 3,
+                "amount": 10.0,
+            }
+        )
         == "failed"
     )
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Refund $49.9 issued.",
+        "Refund $49.99.00 issued.",
+        "Refund $39.99 issued.",
+        "Refund $149.99 issued.",
+        "Refund -$49.99 issued.",
+        "Refund $0.00 issued.",
+        "Refund $49.99 or $39.99.",
+        "Refund $49.99 or 49.99 USD.",
+        "Refund $49.99 or 39.99.",
+    ],
+)
+def test_route_quality_rejects_invalid_or_ambiguous_amounts(message):
+    state = {
+        "draft": message,
+        "reason": "blender arrived damaged",
+        "request": "The blender arrived damaged.",
+        "attempts": 1,
+        "amount": 49.99,
+    }
+    assert route_quality(state) == "retry"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Refund $49.99 issued.",
+        "Refund 49.99 USD issued.",
+        "Refund 49.99 USD.",
+    ],
+)
+def test_route_quality_accepts_supported_currency_formats(message):
+    state = {
+        "draft": message,
+        "reason": "blender arrived damaged",
+        "request": "The blender arrived damaged.",
+        "attempts": 1,
+        "amount": 49.99,
+    }
+    assert route_quality(state) == "done"
+
+
+@pytest.mark.parametrize(
+    ("amount", "message"),
+    [
+        (1234.99, "Refund $1,234.99 issued."),
+        (1234.99, "Refund 1,234.99 USD issued."),
+    ],
+)
+def test_route_quality_accepts_correctly_grouped_amounts(amount, message):
+    state = {
+        "draft": message,
+        "reason": "blender arrived damaged",
+        "request": "The blender arrived damaged.",
+        "attempts": 1,
+        "amount": amount,
+    }
+    assert route_quality(state) == "done"
+
+
+@pytest.mark.parametrize(
+    ("amount", "message"),
+    [
+        (12.99, "Refund $1,2.99 issued."),
+        (123456.99, "Refund $1,23,456.99 issued."),
+    ],
+)
+def test_route_quality_rejects_incorrectly_grouped_amounts(amount, message):
+    state = {
+        "draft": message,
+        "reason": "blender arrived damaged",
+        "request": "The blender arrived damaged.",
+        "attempts": 1,
+        "amount": amount,
+    }
+    assert route_quality(state) == "retry"
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["", "   ", "I want a refund", "blender", "the package arrived late"],
+)
+def test_route_quality_rejects_missing_generic_or_unrelated_reasons(reason):
+    state = {
+        "draft": "Refund $49.99 issued.",
+        "reason": reason,
+        "request": "The blender arrived damaged.",
+        "order": ORDER,
+        "attempts": 1,
+        "amount": 49.99,
+    }
+    assert route_quality(state) == "retry"
 
 
 @pytest.mark.parametrize("order_id", ["", "   ", None])

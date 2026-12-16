@@ -1,3 +1,6 @@
+import math
+import re
+from decimal import Decimal, InvalidOperation
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -7,6 +10,53 @@ from pydantic import BaseModel
 from waypoint import agent, llm, mcp_client
 from waypoint.config import MODEL_FAST
 from waypoint.memory import search_docs
+
+_CENT = Decimal("0.01")
+_CURRENCY_AMOUNT_RE = re.compile(
+    r"(?<![\w.])(?:[+-]?\s*\$\s*[+-]?\d[\d,]*(?:\.\d+)*|"
+    r"[+-]?\d[\d,]*(?:\.\d+)*\s+USD)(?![\w]|\.\d)",
+    re.IGNORECASE,
+)
+_CURRENCY_TOKEN_RE = re.compile(
+    r"(?:\$(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}|"
+    r"(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}\s+USD)",
+    re.IGNORECASE,
+)
+_CURRENCY_MARKER_RE = re.compile(r"\$|\bUSD\b", re.IGNORECASE)
+_DECIMAL_NUMBER_RE = re.compile(r"(?<![\w.])[+-]?\d[\d,]*(?:\.\d+)+(?![\w]|\.\d)")
+_REASON_WORD_RE = re.compile(r"[a-z]+", re.IGNORECASE)
+_GENERIC_REASON_WORDS = {
+    "a",
+    "about",
+    "an",
+    "and",
+    "arrange",
+    "arrived",
+    "because",
+    "customer",
+    "for",
+    "i",
+    "is",
+    "it",
+    "item",
+    "issue",
+    "me",
+    "money",
+    "my",
+    "of",
+    "order",
+    "please",
+    "product",
+    "problem",
+    "purchase",
+    "refund",
+    "request",
+    "the",
+    "to",
+    "want",
+    "was",
+    "would",
+}
 
 
 class State(TypedDict):
@@ -30,6 +80,55 @@ class Intent(BaseModel):
 class RefundDraft(BaseModel):
     message: str
     reason: str
+
+
+def _parse_refund_amount(value: object) -> Decimal | None:
+    try:
+        amount = Decimal(str(value))
+        rounded = amount.quantize(_CENT)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if not amount.is_finite() or amount <= 0 or amount != rounded:
+        return None
+    return amount
+
+
+def _has_exact_currency_amount(message: str, expected: Decimal) -> bool:
+    mentions = list(_CURRENCY_AMOUNT_RE.finditer(message))
+    markers = list(_CURRENCY_MARKER_RE.finditer(message))
+    if len(mentions) != 1 or len(markers) != 1:
+        return False
+    mention = mentions[0]
+    if not (mention.start() <= markers[0].start() < markers[0].end() <= mention.end()):
+        return False
+    if any(
+        not (mention.start() <= number.start() and number.end() <= mention.end())
+        for number in _DECIMAL_NUMBER_RE.finditer(message)
+    ):
+        return False
+
+    token = mention.group().strip()
+    if _CURRENCY_TOKEN_RE.fullmatch(token) is None:
+        return False
+    number = token[1:] if token.startswith("$") else token[:-3].strip()
+    try:
+        actual = Decimal(number.replace(",", ""))
+    except InvalidOperation:
+        return False
+    return actual.is_finite() and actual == expected
+
+
+def _reason_is_grounded(reason: str, request: str, item: str) -> bool:
+    def content_words(text: str) -> set[str]:
+        return {
+            word.lower()
+            for word in _REASON_WORD_RE.findall(text)
+            if word.lower() not in _GENERIC_REASON_WORDS and len(word) > 2
+        }
+
+    reason_words = content_words(reason) - content_words(item)
+    request_words = content_words(request)
+    return bool(reason_words) and reason_words <= request_words
 
 
 def classify(state: State) -> dict:
@@ -82,7 +181,28 @@ def fetch_order(state: State) -> dict:
             "order": {},
             "result": f"Order {order['order_id']} was already refunded. No refund started.",
         }
-    return {"order": order, "amount": order["amount"]}
+    amount = _parse_refund_amount(order.get("amount"))
+    if amount is None:
+        return {
+            "order": {},
+            "blocked": True,
+            "result": (
+                "Order has an invalid refund amount. No draft or refund was started."
+            ),
+        }
+    try:
+        state_amount = float(amount)
+    except OverflowError:
+        state_amount = math.inf
+    if not math.isfinite(state_amount) or Decimal(str(state_amount)) != amount:
+        return {
+            "order": {},
+            "blocked": True,
+            "result": (
+                "Order has an invalid refund amount. No draft or refund was started."
+            ),
+        }
+    return {"order": order, "amount": state_amount}
 
 
 def route_order(state: State) -> str:
@@ -110,8 +230,15 @@ def draft_refund(state: State) -> dict:
 
 
 def route_quality(state: State) -> str:
-    amount_ok = f"{state['amount']:.2f}" in state.get("draft", "")
-    reason_ok = bool(state.get("reason", "").strip())
+    amount = _parse_refund_amount(state.get("amount"))
+    amount_ok = amount is not None and _has_exact_currency_amount(
+        state.get("draft", ""), amount
+    )
+    reason_ok = _reason_is_grounded(
+        state.get("reason", ""),
+        state.get("request", ""),
+        (state.get("order") or {}).get("item", ""),
+    )
     if amount_ok and reason_ok:
         return "done"
     if state["attempts"] >= 3:
